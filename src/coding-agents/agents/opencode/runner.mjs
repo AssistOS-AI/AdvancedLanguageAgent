@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { executionError, requireSandbox, runProcess } from '../../process.mjs';
 import { startOpenCodeServer } from './server.mjs';
 import { executeOpenCodeTurn } from './turn.mjs';
@@ -21,11 +23,7 @@ export async function listOpenCodeModels({ binary, cwd, env, signal, sandbox, de
     const server = await startOpenCodeServer({ binary, workspace: cwd, env, signal, sandbox });
     try {
       if (server.version.startsWith('1.')) return openCodeModelDetails(await server.request('/provider'));
-      const plugins = await server.request('/api/plugin');
-      if (plugins.data?.some(plugin => plugin.state?.status === 'failed')) {
-        throw new Error('OpenCode plugin initialization failed; model catalog is unavailable.');
-      }
-      return openCodeV2Models(await server.request('/api/model'));
+      return await listOpenCodeV2Models(server);
     }
     finally { await server.stop(); }
   }
@@ -33,6 +31,35 @@ export async function listOpenCodeModels({ binary, cwd, env, signal, sandbox, de
   const result = await runProcess({ binary, args: ['models'], cwd, env, signal, sandbox });
   if (result.code !== 0) throw executionError('OpenCode model listing', result);
   return parseOpenCodeModels(result.stdout);
+}
+
+// OpenCode V2 answers with what is loaded now: a cold instance lists no plugins, so neither the models a plugin adds
+// nor any other catalog entry, until its first plugin activation finishes, and the server never waits for it. One-shot
+// clients wait on their side for a non-empty plugin inventory (upstream packages/cli/src/services/plugin-startup.ts).
+// Every instance carries built-in plugins, so an inventory that stays empty means the activation did not finish.
+export const OPENCODE_PLUGIN_WAIT_MS = 30_000;
+const OPENCODE_PLUGIN_POLL_MS = 50;
+
+export async function waitForOpenCodePlugins(server,
+  { timeoutMs = OPENCODE_PLUGIN_WAIT_MS, intervalMs = OPENCODE_PLUGIN_POLL_MS } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const listed = await server.request('/api/plugin');
+    if (!Array.isArray(listed?.data)) throw new Error('Invalid OpenCode V2 plugin inventory.');
+    if (listed.data.length > 0) return listed.data;
+    if (Date.now() + intervalMs > deadline) {
+      throw new Error('OpenCode plugins did not finish loading; model catalog is unavailable.');
+    }
+    await delay(intervalMs, null, { signal: server.signal });
+  }
+}
+
+export async function listOpenCodeV2Models(server, options = {}) {
+  const plugins = await waitForOpenCodePlugins(server, options);
+  if (plugins.some(plugin => plugin.state?.status === 'failed')) {
+    throw new Error('OpenCode plugin initialization failed; model catalog is unavailable.');
+  }
+  return openCodeV2Models(await server.request('/api/model'));
 }
 
 export function openCodeModelDetails(catalog) {
