@@ -53,11 +53,18 @@ test('V2 plugin wait rejects an inventory without a data array', async () => {
   await assert.rejects(waitForOpenCodePlugins(server), /Invalid OpenCode V2 plugin inventory/);
 });
 
-test('V2 plugin wait stops when the server lifetime ends', async () => {
+test('V2 plugin wait stops with the server failure when the server exits while plugins load', async () => {
   const server = coldServer({ coldReads: Infinity });
   const waiting = waitForOpenCodePlugins(server, { timeoutMs: 60_000, intervalMs: 20 });
   setTimeout(() => server.controller.abort(new Error('OpenCode server exited unexpectedly (1).')), 30);
   const started = Date.now();
-  await assert.rejects(waiting);
+  await assert.rejects(waiting, { name: 'Error', message: 'OpenCode server exited unexpectedly (1).' });
   assert.ok(Date.now() - started < 5_000);
+});
+
+test('V2 plugin wait reports a caller cancellation as an interruption', async () => {
+  const server = coldServer({ coldReads: Infinity });
+  const waiting = waitForOpenCodePlugins(server, { timeoutMs: 60_000, intervalMs: 20 });
+  setTimeout(() => server.controller.abort(), 30);
+  await assert.rejects(waiting, { name: 'AbortError' });
 });

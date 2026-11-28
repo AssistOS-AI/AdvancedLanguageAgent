@@ -50,7 +50,10 @@ export async function waitForOpenCodePlugins(server,
     if (Date.now() + intervalMs > deadline) {
       throw new Error('OpenCode plugins did not finish loading; model catalog is unavailable.');
     }
-    await delay(intervalMs, null, { signal: server.signal });
+    // An aborted sleep rejects with a generic AbortError; the lifetime's own reason says whether the caller
+    // cancelled or the server failed.
+    try { await delay(intervalMs, null, { signal: server.signal }); }
+    catch (error) { throw server.signal?.aborted && server.signal.reason !== undefined ? server.signal.reason : error; }
   }
 }
 
