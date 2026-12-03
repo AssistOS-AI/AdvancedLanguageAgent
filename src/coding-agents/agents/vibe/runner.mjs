@@ -164,7 +164,8 @@ async def main():
     orchestrator = await build_default_orchestrator()
     config = orchestrator.config
     source = "local"
-    if config.experimental_enable_model_catalog:
+    # Vibe 3.2 promoted the catalog setting; older releases use the experimental name.
+    if getattr(config, "enable_model_catalog", getattr(config, "experimental_enable_model_catalog", False)):
         try:
             from vibe.core.config.layers.model_catalog import apply_model_catalog
             from vibe.core.config.vibe_schema import load_dotenv_values

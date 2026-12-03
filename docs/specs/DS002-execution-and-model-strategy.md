@@ -55,6 +55,8 @@ The embedding API `buildNativeSessionLaunch` accepts optional `nativeMcp` with a
 
 The native CLI parser accepts a flag token as the value of `--native-arg`, including `--session` and `--resume`; argument validation still restricts each forwarded value to a single bounded native token. This allows explicit resume through the CLI as well as the embedding API.
 
+Vibe model discovery reads `enable_model_catalog` on Vibe 3.2 and falls back to `experimental_enable_model_catalog` on older installations. The sandbox enables the catalog with both `VIBE_ENABLE_MODEL_CATALOG=true` and the legacy `VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG=true`. If neither field is present, discovery keeps the local model list; a catalog request failure also retains local models. The interpreter, configuration loader, catalog parser and catalog application still come from the installed Vibe environment.
+
 ## Conclusion
 
 ALA preserves caller-owned working directories by running every request on an authenticated coding agent and fails explicitly when none is available.

@@ -31,7 +31,8 @@ export default defineAgent({
       // the key in VIBE_HOME/.env. The null backend would accept the key and silently drop it.
       PYTHON_KEYRING_BACKEND: 'keyring.backends.fail.Keyring',
       // The models the account may use, beyond the built-in ones, come from Mistral's per-account catalog, which Vibe
-      // fetches only with this setting; `--model` then accepts every catalog model.
+      // fetches only with this setting; keep the pre-3.2 name for older installations.
+      VIBE_ENABLE_MODEL_CATALOG: 'true',
       VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG: 'true',
       VIBE_ENABLE_TELEMETRY: 'false',
       VIBE_ENABLE_UPDATE_CHECKS: 'false'

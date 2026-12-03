@@ -230,6 +230,7 @@
       "USER": "ala",
       "VIBE_ENABLE_TELEMETRY": "false",
       "VIBE_ENABLE_UPDATE_CHECKS": "false",
+      "VIBE_ENABLE_MODEL_CATALOG": "true",
       "VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG": "true",
       "VIBE_HOME": "/home/ala/.vibe",
       "VIBE_MCP_SERVERS": "offered",

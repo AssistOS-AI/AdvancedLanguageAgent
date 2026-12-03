@@ -114,6 +114,7 @@ test('a Vibe login is the MISTRAL_API_KEY Vibe stores in VIBE_HOME/.env', async 
   // The null backend would accept a key and drop it; the failing one makes Vibe write VIBE_HOME/.env.
   assert.equal(vibe.sandbox.envSet.PYTHON_KEYRING_BACKEND, 'keyring.backends.fail.Keyring');
   assert.equal(vibe.sandbox.envSet.VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG, 'true');
+  assert.equal(vibe.sandbox.envSet.VIBE_ENABLE_MODEL_CATALOG, 'true');
 });
 
 test('the Vibe catalog lists the folder\'s interactive conversations with their title or first prompt', async (context) => {
