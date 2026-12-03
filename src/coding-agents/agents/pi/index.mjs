@@ -40,5 +40,6 @@ export default defineAgent({
   },
   fullAccess: { args: ['--approve'], env: {} },
   adapter: () => import('./adapter.mjs'),
+  observation: () => import('./observation.mjs'),
   sessions: () => import('./sessions.mjs')
 });

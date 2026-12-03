@@ -51,5 +51,6 @@ export default defineAgent({
   nativeMcp: ({ name, command, args }) => ({ env: { VIBE_MCP_SERVERS: JSON.stringify([{ name, transport: 'stdio', command, args }]) } }),
   fullAccess: { args: ['--auto-approve', '--trust'], env: {} },
   adapter: () => import('./adapter.mjs'),
+  observation: () => import('./observation.mjs'),
   sessions: () => import('./sessions.mjs')
 });

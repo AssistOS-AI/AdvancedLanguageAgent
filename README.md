@@ -78,6 +78,8 @@ ala status --json --home /robots/analyst/home
 
 `ala status` only checks that each agent's credential file, OpenCode database row, or allowed credential variable exists; it runs no agent and prints no credential. A reported login may still be expired or revoked.
 
+Embedding hosts can observe native interactive answers through `advanced-language-agent/native-observation`. `prepareNativeObservation({agent, home, targetHome, id, node, env})` prepares private read-only hook or extension configuration; pass the result as `nativeObservation` to `buildNativeSessionLaunch`. Each launch uses a fresh UUID and writes normalized prompt and final-answer events under its own home at `.ala-observations/<id>.jsonl`. `readNativeAnswer({home, id, agent, cursor, prompt})` captures a baseline cursor when cursor is null, then returns an exact case-insensitive YES or NO only after the matching prompt and native turn. Hosts read this interface inside their existing home confinement and retain responsibility for interruption, deadlines, continuation and process cleanup. Terminal rendering, tool output and reasoning are never answer sources. Existing processes must be reopened to receive observation configuration. Native hooks and extension APIs must be supported by the installed agent version; absent or incompatible events produce no answer, so hosts must retain a response deadline.
+
 ## Run a single task
 
 A single-task command runs in one-shot mode. Without `--cwd`, ALA creates a temporary working directory and retains it after the command finishes. With `--cwd`, it uses the existing directory directly and never deletes it. Reusing cwd alone does not resume a conversation.

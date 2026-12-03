@@ -65,5 +65,6 @@ export default defineAgent({
   fullAccess: { args: ['--standalone', '--auto'], env: { OPENCODE_PERMISSION: JSON.stringify({ '*': 'allow', external_directory: 'allow' }),
     OPENCODE_ENABLE_EXA: '1' } },
   adapter: () => import('./adapter.mjs'),
+  observation: () => import('./observation.mjs'),
   sessions: () => import('./sessions.mjs')
 });

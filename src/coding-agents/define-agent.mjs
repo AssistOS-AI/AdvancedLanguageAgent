@@ -43,6 +43,7 @@ export function defineAgent(descriptor) {
   if (descriptor.nativeInstructions !== undefined && !isFunction(descriptor.nativeInstructions)) {
     fail(name, 'a nativeInstructions function');
   }
+  if (descriptor.observation !== undefined && !isFunction(descriptor.observation)) fail(name, 'an observation loader');
   if (descriptor.sessions !== undefined && !isFunction(descriptor.sessions)) fail(name, 'a sessions loader');
   if (descriptor.fullAccess !== undefined) {
     const { args, env } = descriptor.fullAccess;

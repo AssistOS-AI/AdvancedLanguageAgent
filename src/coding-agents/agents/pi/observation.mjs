@@ -1,0 +1,30 @@
+export function install(api, emit, uuid) {
+  let turn = null;
+  let answer = null;
+  api.on('before_agent_start', (event, ctx) => {
+    if (ctx.hasUI === false) return;
+    turn = { sessionId: ctx.sessionManager.getSessionId(), turnId: uuid() };
+    answer = null;
+    emit({ ...turn, type: 'prompt', text: event.prompt });
+  });
+  api.on('agent_end', (event, ctx) => {
+    if (!turn || ctx.sessionManager.getSessionId() !== turn.sessionId) return;
+    answer = [...event.messages].reverse().find(message => message.role === 'assistant');
+  });
+  api.on('agent_settled', (event, ctx) => {
+    if (!turn || event.aborted || ctx.sessionManager.getSessionId() !== turn.sessionId || !answer) return;
+    const text = answer.content?.filter(part => part.type === 'text').map(part => part.text).join('');
+    if (answer.stopReason === 'error') emit({ ...turn, type: 'error' });
+    else if (answer.stopReason !== 'aborted' && answer.stopReason !== 'toolUse') {
+      emit({ ...turn, type: 'answer', text });
+    }
+    turn = null;
+  });
+}
+
+export async function configure({ directory, writer }) {
+  const target = `${directory}/extension.mjs`;
+  const content = `import { emit } from ${JSON.stringify(writer)};\nimport { randomUUID } from 'node:crypto';\n`
+    + `const install = ${install.toString()};\nexport default api => install(api, emit, randomUUID);\n`;
+  return { args: ['--extension', target], files: [{ target, content }] };
+}

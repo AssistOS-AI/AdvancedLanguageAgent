@@ -48,5 +48,6 @@ export default defineAgent({
     files: [{ target: `${directory}/.agents/mcp_config.json`, content: JSON.stringify({ mcpServers: { [name]: { command, args } } }) }] }),
   fullAccess: { args: ['--dangerously-skip-permissions'], env: {} },
   adapter: () => import('./adapter.mjs'),
+  observation: () => import('./observation.mjs'),
   sessions: () => import('./sessions.mjs')
 });

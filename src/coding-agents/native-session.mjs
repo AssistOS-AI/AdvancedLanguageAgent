@@ -62,6 +62,7 @@ export function buildNativeSessionLaunch({
   nativeArgs = [],
   systemPrompt = null,
   nativeMcp = null,
+  nativeObservation = null,
   permissions = 'full-access',
   loginShell = null,
   home = null,
@@ -97,7 +98,11 @@ export function buildNativeSessionLaunch({
     nativeArgs: requireTokens(nativeArgs),
     permissions
   });
-  const instructions = prepareNativeInstructions(agent, systemPrompt, env, nativeMcp);
+  const instructions = prepareNativeInstructions(agent, systemPrompt, { ...env, ...nativeObservation?.env }, nativeMcp);
+  instructions.args.push(...(nativeObservation?.args || []));
+  instructions.env = { ...nativeObservation?.env, ...instructions.env };
+  instructions.fileMounts.push(...(nativeObservation?.fileMounts || []));
+  const cleanup = () => { instructions.cleanup(); void nativeObservation?.cleanup(); };
   argv.push(...instructions.args);
   if (Object.keys(instructions.env).length) {
     argv.unshift('/usr/bin/env', ...Object.entries(instructions.env).map(([key, value]) => `${key}=${value}`));
@@ -122,7 +127,8 @@ export function buildNativeSessionLaunch({
         ignoredPaths,
         bwrap: launcher,
         privateProc: true,
-        runtimeBinaries: sessionRuntimeBinaries({ runtimeBinaries: [...runtimeBinaries, ...(nativeMcp ? [nativeMcp.command] : [])], binary, argv }),
+        runtimeBinaries: sessionRuntimeBinaries({ runtimeBinaries: [...runtimeBinaries,
+          ...(nativeObservation?.runtimeBinaries || []), ...(nativeMcp ? [nativeMcp.command] : [])], binary, argv }),
         // A terminal keeps the process group it was started in.
         newSession: false
       },
@@ -132,6 +138,6 @@ export function buildNativeSessionLaunch({
       env,
       stdio
     });
-    return { ...result, cleanup: instructions.cleanup };
-  } catch (error) { instructions.cleanup(); throw error; }
+    return { ...result, cleanup };
+  } catch (error) { cleanup(); throw error; }
 }

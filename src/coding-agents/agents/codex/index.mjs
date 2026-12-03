@@ -35,5 +35,6 @@ export default defineAgent({
     '-c', `mcp_servers.${name}.args=${JSON.stringify(args)}`] }),
   fullAccess: { args: ['--sandbox', 'danger-full-access', '--ask-for-approval', 'never'], env: {} },
   adapter: () => import('./adapter.mjs'),
+  observation: () => import('./observation.mjs'),
   sessions: () => import('./sessions.mjs')
 });
