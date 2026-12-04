@@ -14,7 +14,7 @@ test('newer OpenCode majors are admitted by version and still require a compatib
   assert.throws(() => requireOpenCodeV2Api({ paths: {} }), /Unsupported OpenCode V2 server API/);
 });
 
-function fixture({ rejectResume = false, permission = false, disconnect = false } = {}) {
+function fixture({ rejectResume = false, permission = false, disconnect = false, nativeError = null } = {}) {
   let stream, promptID, rules;
   const calls = [];
   const send = (type, data) => stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type, data })}\n\n`));
@@ -41,7 +41,8 @@ function fixture({ rejectResume = false, permission = false, disconnect = false 
       if (path.endsWith('/model')) return null;
       if (path.endsWith('/prompt')) {
         promptID = options.body.id;
-        if (disconnect) stream.close();
+        if (nativeError) send('session.execution.failed', { sessionID: 'ses_old', error: nativeError });
+        else if (disconnect) stream.close();
         else if (permission) send('permission.asked', {
           id: 'per_test', sessionID: 'ses_old', action: 'edit', resources: ['file.txt'], save: ['file.txt']
         });
@@ -109,4 +110,11 @@ test('V2 transient MCP overlay preserves user configuration and native model var
   assert.deepEqual(overlay.mcp.servers.saved, config.mcp.servers.saved);
   assert.equal(overlay.mcp.servers.desktop.oauth, false);
   assert.deepEqual(openCodeV2Model('provider/model#high'), { providerID: 'provider', id: 'model', variant: 'high' });
+});
+
+
+test('V2 retains native account diagnostics even without a structured HTTP status', async () => {
+  const { server } = fixture({ nativeError: { name: 'UnknownError', data: { message: 'Insufficient funds' } } });
+  await assert.rejects(executeOpenCodeV2Turn(server, { continuation: { sessionId: 'ses_old' }, prompt: 'continue' }),
+    error => /Insufficient funds/.test(error.message) && error.continuation.sessionId === 'ses_old');
 });

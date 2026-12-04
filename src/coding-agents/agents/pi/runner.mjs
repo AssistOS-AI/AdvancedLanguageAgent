@@ -33,6 +33,7 @@ export function createPiEventParser({ onText = () => {} } = {}) {
   const assistantMetadata = () => ({ outputKind: 'assistant', outputId: `pi-${messageSequence}` });
   let finalAssistantText = '';
   let errorMessage = '';
+  let failure = null;
   const lines = createLineDecoder((line) => {
     if (!line.trim()) return;
     let event;
@@ -58,8 +59,15 @@ export function createPiEventParser({ onText = () => {} } = {}) {
       const suffix = unseenText(currentAssistantText, complete);
       emit(suffix, { ...assistantMetadata(), outputComplete: true });
       if (complete) finalAssistantText = appendBoundedTail('', complete);
-      errorMessage ||= assistantError(event.message);
+      errorMessage = assistantError(event.message);
+      failure = errorMessage ? event.message.error || null : null;
       currentAssistantText = '';
+      return;
+    }
+    // Newer family RPCs report the provider outcome separately from command acceptance.
+    if (event?.type === 'prompt_result') {
+      errorMessage = event.status === 'error' ? event.error?.message || 'Native prompt failed.' : '';
+      failure = event.status === 'error' ? event.error || null : null;
       return;
     }
     if (event?.type === 'tool_execution_update' || event?.type === 'tool_execution_end') {
@@ -77,7 +85,8 @@ export function createPiEventParser({ onText = () => {} } = {}) {
     push: lines.push,
     finish: lines.finish,
     finalText: () => finalAssistantText.trim(),
-    errorMessage: () => errorMessage
+    errorMessage: () => errorMessage,
+    failure: () => failure
   };
 }
 
@@ -116,6 +125,7 @@ export async function runPi({
       ? executionError('Pi', result)
       : new Error(`Pi execution failed: ${parser.errorMessage()}`);
     error.continuation = { sessionId };
+    if (parser.failure()) error.failure = parser.failure();
     throw error;
   }
   if (!outputText) throw new Error('Pi completed without a final assistant message.');

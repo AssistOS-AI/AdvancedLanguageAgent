@@ -178,6 +178,7 @@ export function createCodingAgentService({
       signal?.addEventListener('abort', abort, { once: true });
       if (signal?.aborted) abort();
       let emitted = false;
+      let nativeCall = false;
       let endsWithNewline = true;
       const onVisibleText = outputSink || eventSink ? (value, metadata = {}) => {
         const text = String(value || '');
@@ -198,8 +199,10 @@ export function createCodingAgentService({
         controller.signal.throwIfAborted();
         if (turnEffort) {
           const listModels = await resolveModelLister(selected.name, modelListers);
+          nativeCall = true;
           const catalog = await listModels({ binary: selected.binary,
             cwd: sandboxWorkspace, env, signal: controller.signal, details: true, ...executionContext(selected) });
+          nativeCall = false;
           if (!catalog.find((entry) => entry.id === turnModel)?.efforts?.includes(turnEffort)) {
             throw new ALAError('The selected model does not advertise this effort: ' + turnEffort, EXIT_CODES.usage);
           }
@@ -216,6 +219,7 @@ export function createCodingAgentService({
         });
         const live = Boolean(sessionState) || turnPermissionMode === 'ask-for-approval';
         const runner = await resolveRunner(selected.name, live, runners);
+        nativeCall = true;
         const result = await runner({
           binary: selected.binary,
           prompt,
@@ -236,12 +240,23 @@ export function createCodingAgentService({
           },
           setMessageHandler: (handler) => { sendLive = handler; }
         });
+        nativeCall = false;
         controller.signal.throwIfAborted();
         continuation = result.continuation;
         await sessionState?.save({ continuation });
         eventSink?.({ type: 'coding-agent-final', agent: selected.name, message: result.outputText });
         return result.outputText;
       } catch (error) {
+        // Only a failed native invocation emits this record; assistant/tool output uses coding-agent-message.
+        if (nativeCall && !controller.signal.aborted && error?.name !== 'AbortError' && error?.exitCode !== EXIT_CODES.interrupted) {
+          const failure = error?.failure;
+          eventSink?.({ type: 'coding-agent-failed', agent: selected.name,
+            message: String(error?.message || error).slice(0, 8192),
+            ...(failure && typeof failure === 'object' ? { failure: {
+              ...(typeof failure.code === 'string' ? { code: failure.code.slice(0, 100) } : {}),
+              ...(Number.isInteger(failure.httpStatus) ? { httpStatus: failure.httpStatus } : {})
+            } } : {}) });
+        }
         if (error?.continuation) {
           continuation = error.continuation;
           await sessionState?.save({ continuation });

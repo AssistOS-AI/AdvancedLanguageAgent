@@ -389,3 +389,45 @@ test('OMP one-shot arguments carry model, thinking level and the prompt', async 
   assert.deepEqual(buildOmpArguments({ prompt: 'work', sessionDir: '/s', model: 'm', effort: 'high' }),
     ['--mode', 'json', '--session-dir', '/s', '--model', 'm', '--thinking', 'high', '--auto-approve', '-p', 'work']);
 });
+
+
+test('native failures emit structured evidence while assistant text and cancellation do not', inFixtureTemporaryRoot(async () => {
+  const events = [];
+  const service = createCodingAgentService({
+    agents: [{ name: 'codex', available: true, binary: '/fake/codex' }],
+    eventSink: event => events.push(event),
+    runners: { codex: async ({ prompt, onVisibleText }) => {
+      onVisibleText('Tool returned HTTP 429 insufficient funds');
+      if (prompt === 'success') return { outputText: 'Cannot complete this task: insufficient funds', continuation: {} };
+      if (prompt === 'cancel') throw Object.assign(new Error('HTTP 429'), { name: 'AbortError' });
+      throw Object.assign(new Error('Expired credential'), { failure: { code: 'unauthorized', httpStatus: 401, secret: 'must not propagate' } });
+    } },
+  });
+  try {
+    await service.execute('success');
+    assert.equal(events.some(event => event.type === 'coding-agent-failed'), false);
+    await assert.rejects(service.execute('cancel'), { name: 'AbortError' });
+    assert.equal(events.some(event => event.type === 'coding-agent-failed'), false);
+    await assert.rejects(service.execute('fail'), /Expired credential/);
+    assert.deepEqual(events.filter(event => event.type === 'coding-agent-failed'), [{
+      type: 'coding-agent-failed', agent: 'codex', message: 'Expired credential', failure: { code: 'unauthorized', httpStatus: 401 },
+    }]);
+  } finally { await service.close(); }
+}));
+
+
+test('Pi family clears recovered failures and retains structured terminal prompt errors', () => {
+  const parser = createPiEventParser();
+  const emit = event => parser.push(Buffer.from(JSON.stringify(event) + '\n'));
+  emit({ type: 'message_end', message: { role: 'assistant', stopReason: 'error', errorMessage: 'HTTP 429', content: [] } });
+  assert.equal(parser.errorMessage(), 'HTTP 429');
+  emit({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: 'Recovered' }] } });
+  assert.equal(parser.errorMessage(), '');
+  assert.equal(parser.finalText(), 'Recovered');
+  emit({ type: 'prompt_result', status: 'error', error: { message: 'Account refused', httpStatus: 401, code: 'authentication_error' } });
+  assert.equal(parser.failure().httpStatus, 401);
+  assert.equal(parser.errorMessage(), 'Account refused');
+  emit({ type: 'prompt_result', status: 'completed' });
+  assert.equal(parser.errorMessage(), '');
+  assert.equal(parser.failure(), null);
+});

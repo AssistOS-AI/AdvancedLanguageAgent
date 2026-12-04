@@ -1,5 +1,10 @@
 import { reasonWords, responseErrorType } from '../../failure-reason.mjs';
 
+export function nativeErrorMessage(error) {
+  const message = typeof error === 'string' ? error : error?.data?.message || error?.message || error?.name || 'native error';
+  return String(message).slice(0, 2048);
+}
+
 // OpenCode message and session errors: { name, data }. APIError carries the provider's HTTP status and response
 // body, whose JSON error type (for example FreeUsageLimitError) names the cause.
 export function openCodeFailure(error) {

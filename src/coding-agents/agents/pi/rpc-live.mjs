@@ -54,7 +54,7 @@ export function createPiFamilyLiveRunner({ label, sessionLabel, rpcArguments, na
       await complete;
       parser.finish();
       checkAbort(input.signal);
-      if (parser.errorMessage()) throw new Error(parser.errorMessage());
+      if (parser.errorMessage()) throw Object.assign(new Error(parser.errorMessage()), { failure: parser.failure() });
       if (!parser.finalText()) throw new Error(`${label} completed without a final assistant message.`);
       return { outputText: parser.finalText(), continuation };
     } finally {

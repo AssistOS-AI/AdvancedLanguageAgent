@@ -34,8 +34,8 @@ export async function runOmp({
   });
   parser.finish();
   const outputText = parser.finalText();
-  if (result.code !== 0) throw executionError('OMP', result);
-  if (parser.errorMessage()) throw new Error(`OMP execution failed: ${parser.errorMessage()}`);
+  if (result.code !== 0) throw Object.assign(executionError('OMP', result), { failure: parser.failure() });
+  if (parser.errorMessage()) throw Object.assign(new Error(`OMP execution failed: ${parser.errorMessage()}`), { failure: parser.failure() });
   if (!outputText) throw new Error('OMP completed without a final assistant message.');
   return { outputText };
 }

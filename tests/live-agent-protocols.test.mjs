@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runCodexLive } from '../src/coding-agents/agents/codex/live.mjs';
+import { runOmpLive } from '../src/coding-agents/agents/omp/live.mjs';
 import { runPiLive } from '../src/coding-agents/agents/pi/live.mjs';
 import { openJsonChannel } from '../src/coding-agents/json-channel.mjs';
 
@@ -303,5 +304,30 @@ for (const resume of [false, true]) {
       }) });
     assert.equal(result.outputText, 'done');
     assert.ok(calls.find((call) => call.method === (resume ? 'thread/resume' : 'thread/start')));
+  });
+}
+
+
+for (const [agent, run, version] of [['pi', runPiLive, '0.85.1'], ['omp', runOmpLive, '13.0.0']]) {
+  test(`${agent} live account failures survive settlement and recovered failures do not`, async t => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), `ala-${agent}-account-`));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const invoke = recovered => run({ workspace: '/workspace', hostWorkspace: root, prompt: 'work',
+      spawnImpl: processFixture((request, emit) => {
+        const data = request.type === 'get_state'
+          ? { sessionId: 'native-id', sessionFile: `/workspace/.ala-${agent}-sessions/session.jsonl` } : {};
+        emit({ id: request.id, type: 'response', success: true, data });
+        if (request.type === 'prompt') {
+          emit({ type: 'message_end', message: { role: 'assistant', stopReason: 'error', errorMessage: 'Quota exhausted' } });
+          emit({ type: 'prompt_result', id: request.id, status: 'error', error: { message: 'Quota exhausted', httpStatus: 429 } });
+          if (recovered) {
+            emit({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: 'Recovered' }] } });
+            emit({ type: 'prompt_result', id: request.id, status: 'completed' });
+          }
+          emit({ type: agent === 'pi' ? 'agent_settled' : 'session_settled' });
+        }
+      }, { version }) });
+    await assert.rejects(invoke(false), error => error.message === 'Quota exhausted' && error.failure.httpStatus === 429);
+    assert.equal((await invoke(true)).outputText, 'Recovered');
   });
 }

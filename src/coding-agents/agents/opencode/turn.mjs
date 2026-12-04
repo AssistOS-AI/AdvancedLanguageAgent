@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createPermissionRequestManager, validatePermissionMode } from '../../../permission-requests.mjs';
 import { consumeOpenCodeEvents } from './server.mjs';
 import { failureError } from '../../failure-reason.mjs';
-import { openCodeFailure } from './failure.mjs';
+import { nativeErrorMessage, openCodeFailure } from './failure.mjs';
 
 export function openCodePermissionRules(mode, websearch) {
   validatePermissionMode(mode);
@@ -27,10 +27,6 @@ function nativeModel(model) {
   return { providerID: model.slice(0, separator), modelID: model.slice(separator + 1) };
 }
 
-function nativeErrorMessage(error) {
-  const message = error?.data?.message || error?.message || error?.name || 'native error';
-  return String(message).slice(0, 2048);
-}
 
 export async function executeOpenCodeTurn(server, input) {
   const { continuation, prompt, model, websearch, onSession, onVisibleText } = input;

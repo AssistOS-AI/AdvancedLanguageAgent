@@ -3,7 +3,7 @@ import { createPermissionRequestManager } from '../../../permission-requests.mjs
 import { consumeOpenCodeEvents } from './server.mjs';
 import { openCodeV2Model, openCodeV2Rules } from './v2-contract.mjs';
 import { failureError } from '../../failure-reason.mjs';
-import { openCodeFailure } from './failure.mjs';
+import { nativeErrorMessage, openCodeFailure } from './failure.mjs';
 
 // One owned foreground server per invocation. Session IDs remain the native IDs imported by OpenCode.
 export async function executeOpenCodeV2Turn(server, input) {
@@ -130,7 +130,7 @@ export async function executeOpenCodeV2Turn(server, input) {
         if (text) input.onVisibleText?.(text, { outputKind: 'output', outputId: data.id, outputComplete: true });
       }
       if (event.type === 'session.execution.failed') {
-        throw failureError('OpenCode execution failed.', openCodeFailure(data.error));
+        throw failureError(`OpenCode execution failed: ${nativeErrorMessage(data.error)}`, openCodeFailure(data.error));
       }
       if (event.type === 'session.execution.interrupted') throw new Error('OpenCode execution interrupted.');
       if (event.type === 'session.execution.succeeded') await readFinal();
