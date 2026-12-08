@@ -1,6 +1,11 @@
 import { hookSource } from '../../observation-config.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { streamFiles } from '../../observation-files.mjs';
+
+export const streaming = true;
+export const terminalMode = 'simplified';
+export const commands = { model: '/model <id>', login: null };
 
 export async function normalize(input) {
   if (!input.conversationId || input.parentConversationId) return [];
@@ -39,7 +44,7 @@ export async function normalize(input) {
   } finally { await handle.close(); }
 }
 
-export async function configure({ home, directory, writer, command, read }) {
+export async function configure({ home, directory, writer, command, read, node }) {
   // Unlike the other hook formats, this file maps names to definitions, with flat event handler arrays.
   const config = JSON.parse(await read('.gemini/config/hooks.json') || '{}');
   if (!config || Array.isArray(config) || typeof config !== 'object') throw new Error('Invalid hook settings.');
@@ -47,7 +52,13 @@ export async function configure({ home, directory, writer, command, read }) {
     PreInvocation: [{ type: 'command', command, timeout: 10 }],
     Stop: [{ type: 'command', command, timeout: 10 }],
   };
-  return { files: [
+  return { commandPrefix: [node, `${directory}/launch.mjs`], files: [
+    ...await streamFiles(directory, { 'usage.mjs': new URL('./usage.mjs', import.meta.url), 'native-stream.mjs': new URL('./native-stream.mjs', import.meta.url),
+      'native-launch.mjs': new URL('./stream-launch.mjs', import.meta.url),
+      'terminal.mjs': new URL('../../observation-terminal.mjs', import.meta.url),
+      'catalog.mjs': new URL('../../observation-catalog.mjs', import.meta.url) }),
+    { target: `${directory}/launch.mjs`, content: `import { launchAgy } from './native-launch.mjs';\n`
+      + `import { startModels } from './model-channel.mjs';\nimport { emit } from './writer.mjs';\nawait launchAgy(process.argv.slice(2), emit, startModels);\n` },
     { target: `${directory}/hook.mjs`, content: hookSource(writer, normalize) + "process.stdout.write('{}\\n');\n" },
     { target: `${home}/.gemini/config/hooks.json`, content: JSON.stringify(config) }
   ] };

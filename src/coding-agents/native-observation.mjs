@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { modelSocketPath } from './native-models.mjs';
 import { getAgent } from './registry.mjs';
 
 const ID = /^[a-f0-9-]{36}$/u;
@@ -71,11 +72,25 @@ export async function readNativeAnswer({ home, id, cursor = null, prompt = null,
   return matchNativeAnswer(result.events, prompt);
 }
 
+export async function nativeChatCapabilities(agent) {
+  const adapter = await getAgent(agent)?.observation?.();
+  if (!adapter) throw new TypeError('Unknown coding agent.');
+  return { commands: [...Object.entries(adapter.commands || {}).map(([name, nativeCommand]) => ({
+    name, nativeCommand, transport: name === 'model' ? 'webchat' : 'terminal',
+    ...(name === 'model' ? { persistence: adapter.modelPersistence || 'conversation' } : {})
+  })), { name: 'status', nativeCommand: null, transport: 'webchat' }], responseMode: adapter.streaming === true ? 'streaming' : 'completed-turn', history: 'native-session',
+  terminalMode: adapter.terminalMode || 'native' };
+}
+
 // Serialized into a private, read-only module mounted in this launch alone.
 function writeObservation(file, event) {
-  if (!event || !['prompt', 'answer', 'candidate', 'complete', 'error'].includes(event.type)
+  if (!event || !['prompt', 'answer', 'candidate', 'complete', 'error', 'text-delta', 'text-snapshot'].includes(event.type)
       || !/^[A-Za-z0-9_-]{1,128}$/u.test(event.sessionId || '')
       || !/^[A-Za-z0-9_-]{1,128}$/u.test(event.turnId || '')) return;
+  if (event.messageId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/u.test(event.messageId)) return;
+  if (['text-delta', 'text-snapshot'].includes(event.type)
+      && (!event.messageId || !Number.isSafeInteger(event.sequence) || event.sequence < 1
+        || typeof event.text !== 'string')) return;
   if (typeof event.text === 'string' && Buffer.byteLength(event.text) > 65536) return;
   const directory = path.dirname(file);
   fsSync.mkdirSync(directory, { mode: 0o700, recursive: true });
@@ -114,15 +129,21 @@ export async function prepareNativeObservation({ agent, home, targetHome, id, no
     const content = `import fsSync from 'node:fs';\nimport path from 'node:path';\n`
       + `const writeObservation = ${writeObservation.toString()};\n`
       + `export const emit = event => writeObservation(${JSON.stringify(output)}, event);\n`;
-    const config = await adapter.configure({ home: targetHome, directory: target, writer, read, env,
+    const config = await adapter.configure({ home: targetHome, directory: target, writer, read, env, node,
       command: `${quote(node)} ${quote(`${target}/hook.mjs`)}` });
-    const files = [{ target: writer, content }, ...config.files];
+    const files = [{ target: writer, content },
+      { target: `${target}/native-usage.mjs`, content: await fs.readFile(new URL('./native-usage.mjs', import.meta.url), 'utf8') },
+      { target: `${target}/models.mjs`, content: await fs.readFile(new URL('./native-models.mjs', import.meta.url), 'utf8') },
+      { target: `${target}/model-channel.mjs`, content: `import { serveModels } from './models.mjs';\nexport const startModels = adapter => serveModels(${JSON.stringify(modelSocketPath(targetHome, id))}, adapter);\n`
+        + `export const startUsage = adapter => serveModels(${JSON.stringify(modelSocketPath(targetHome, id).replace(/\.sock$/u, '.usage.sock'))}, adapter);\n` },
+      ...config.files];
     const fileMounts = [];
     for (const [index, file] of files.entries()) {
       const source = path.join(directory, String(index));
       await fs.writeFile(source, file.content, { mode: 0o600, flag: 'wx' });
       fileMounts.push({ source, target: file.target });
     }
-    return { args: config.args || [], env: config.env || {}, fileMounts, runtimeBinaries: [node], cleanup };
+    return { args: config.args || [], env: config.env || {}, fileMounts,
+      commandPrefix: config.commandPrefix || [], runtimeBinaries: [node], cleanup };
   } catch (error) { await cleanup(); throw error; }
 }

@@ -26,7 +26,9 @@ test('native observer runs in the terminal sandbox without modifying existing ho
       + `printf '%s' '${JSON.stringify(input)}' | '${process.execPath}' /tmp/ala-observation-${id}/hook.mjs\n`
       + `printf '%s' '${JSON.stringify(answer)}' | '${process.execPath}' /tmp/ala-observation-${id}/hook.mjs\n`,
     { mode: 0o700 });
-    const launch = buildNativeSessionLaunch({ agent: 'codex', binary, home, workspace, nativeObservation,
+    // This test isolates the hook overlay; native-stream-launch covers the protocol wrapper in Bubblewrap.
+    const launch = buildNativeSessionLaunch({ agent: 'codex', binary, home, workspace,
+      nativeObservation: { ...nativeObservation, commandPrefix: [] },
       env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'] });
     t.after(launch.cleanup);
     const child = spawnSync(launch.command, launch.args, launch.options);

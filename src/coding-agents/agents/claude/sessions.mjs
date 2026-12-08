@@ -1,7 +1,9 @@
+export { readHistory } from './history.mjs';
 // Claude Code keeps one JSONL transcript per conversation under `.claude/projects/<folder>/<session id>.jsonl`,
 // where <folder> is the absolute folder with every character outside [A-Za-z0-9] replaced by '-'. Interactive
 // conversations record `entrypoint: "cli"`; the headless `-p` executions ALA drives record another entry point.
 import path from 'node:path';
+import { isRegisteredInteractive } from '../../observation-catalog.mjs';
 
 import {
   HEAD_BYTES, filesByRecency, jsonRecords, messageText, newestFirst, readSlice, requireSessionContext,
@@ -34,12 +36,13 @@ function lastTitle(records) {
   return custom || generated;
 }
 
-async function readSession(entry, cwd, includeEmpty = false) {
+async function readSession(entry, cwd, includeEmpty = false, home) {
   const id = entry.name.slice(0, -'.jsonl'.length);
   if (!UUID.test(id)) return null;
   const head = jsonRecords(await readSlice(entry.file, HEAD_BYTES));
   const origin = head.find((record) => typeof record.entrypoint === 'string');
-  if (origin?.entrypoint !== 'cli' || origin.cwd !== cwd) return null;
+  if (origin?.cwd !== cwd || origin.entrypoint !== 'cli'
+      && !await isRegisteredInteractive(home, 'claude', id, cwd)) return null;
   const firstText = firstUserText(head);
   if (!firstText && !includeEmpty) return null;
   const tail = jsonRecords(await readSlice(entry.file, HEAD_BYTES, { fromEnd: true }));
@@ -58,7 +61,7 @@ export async function listInteractiveSessions(options = {}) {
   const files = (await filesByRecency(directory, (name) => name.endsWith('.jsonl'))).slice(0, options.all === true ? undefined : SCAN_LIMIT);
   const sessions = [];
   for (const entry of files) {
-    const session = await readSession(entry, cwd, options.all === true);
+    const session = await readSession(entry, cwd, options.all === true, home);
     if (session) sessions.push(session);
   }
   return newestFirst(sessions, (options.all === true ? Number.MAX_SAFE_INTEGER : sessionLimit(options.limit)));

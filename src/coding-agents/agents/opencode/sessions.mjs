@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // OpenCode keeps its conversations in the SQLite database `.local/share/opencode/opencode.db`. The database is
 // opened read-only, so listing never runs OpenCode's migrations or changes its files. The conversations ALA
 // drives are created with an explicit permission rule set; a conversation started in the interactive interface

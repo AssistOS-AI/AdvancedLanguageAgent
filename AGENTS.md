@@ -13,6 +13,8 @@ This repository defines [Advanced Language Agent](docs/index.html) (ALA), a CLI 
 5. Read affected specifications through [docs/specsLoader.html?spec=matrix.md](docs/specsLoader.html?spec=matrix.md). The DS specifications are the source of truth for requirements and constraints.
 6. Run `detect-main-behaviors` before creating or changing `DS003-main-behavior.md` and whenever the product purpose, user outcome, essential interfaces, major hidden behavior, special project behavior, broad subsystems, architectural skeleton, or active product direction changes.
 
+Before adding or extending a coding agent, read the [required coding-agent adapter checklist](docs/specs/DS001-coding-style.md#required-coding-agent-adapters) and its onboarding rules.
+
 ## Runtime Skill Catalog
 
 ALA implements and distributes no runtime skills. It implements no task catalog, repository manager, or symbolic router; callers own their own task methodology and directory layout.
@@ -25,6 +27,7 @@ ALA implements and distributes no runtime skills. It implements no task catalog,
 - Every ordinary DS file must contain exactly the `title` and `summary` frontmatter fields, with `title` equal to its filename stem. Derive the DS identifier from the filename and do not add status or owner metadata.
 - Put requirements, rationale, assumptions, limitations, alternatives, and contract boundaries in declarative prose under `Core Content`; do not create a separate decision log.
 - Treat `DS001-coding-style.md` as the canonical source for coding style, runtime layout, file-size rules, and test organization.
+- Every production coding agent must cover every row in the [required adapter checklist](docs/specs/DS001-coding-style.md#required-coding-agent-adapters), with working support or an explicitly documented and tested native limitation. Whenever an adapter responsibility is added, renamed, split or removed, update that checklist in the same change and review all registered agents for support or explicit unsupported behavior. Registration alone does not satisfy this requirement. Keep the README reference to the canonical list current.
 - Follow the persistent-documentation rules in `DS001-coding-style.md` for every documentation change.
 - Keep every prose block on one logical source line in Markdown and HTML; allow the browser to wrap text naturally at the full-width container boundary.
 - Keep `docs/wiki.html` as the canonical page for specialized terminology and remove page-local definition sections. Link the first useful occurrence of a term to its wiki anchor, do not link a term to its own wiki entry from inside that entry, and do not repeat a link without additional navigational value. Keep the product introduction and definition on `docs/index.html`, omit an ALA entry from the wiki, and point explanatory links on “ALA” or “Advanced Language Agent” to `docs/index.html`.

@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // Pi keeps its interactive conversations under `.pi/agent/sessions/--<folder>--/<time>_<id>.jsonl`, where <folder>
 // is the absolute folder without its leading separator and with every separator replaced by '-'. The first record
 // is the `session` header with the conversation's folder. The executions ALA drives keep their sessions in the

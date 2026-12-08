@@ -31,6 +31,8 @@ export default defineAgent({
     installMarker: '.opencode'
   },
   login: {
+    // Native catalogs can include gateway or public models without a local provider login.
+    optionalForNativeModels: true,
     files: ['auth.json', 'opencode.db', 'opencode.db-wal'],
     // OpenCode keeps provider keys and OAuth logins in auth.json, and Console accounts and connector
     // credentials in its database.

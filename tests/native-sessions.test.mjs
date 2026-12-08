@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { getAgent } from '../src/coding-agents/registry.mjs';
 import { sessionTitle } from '../src/coding-agents/native-sessions.mjs';
+import { registerInteractive } from '../src/coding-agents/observation-catalog.mjs';
 
 const CWD = '/work/project one';
 const OTHER = '/work/other';
@@ -61,6 +62,10 @@ test('claude lists interactive conversations of the folder, newest first, with t
   assert.deepEqual(sessions.interactiveArguments(), []);
   assert.throws(() => sessions.interactiveArguments({ sessionId: 'not-a-uuid' }), /UUID/u);
   assert.equal(sessions.presetSessionId, true);
+  await registerInteractive(home, 'claude', headless, OTHER);
+  assert.equal((await sessions.listInteractiveSessions({ home, cwd: CWD })).some(row => row.id === headless), false);
+  await registerInteractive(home, 'claude', headless, CWD);
+  assert.equal((await sessions.listInteractiveSessions({ home, cwd: CWD })).some(row => row.id === headless), true);
 });
 
 test('codex lists interactive rollouts of the folder and prefers the conversation name', async (t) => {

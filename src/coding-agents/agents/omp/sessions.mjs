@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // OMP keeps its interactive conversations under `.omp/agent/sessions/<folder>/<time>_<id>.jsonl`. The folder name
 // encodes the conversation's folder relative to the home or absolutely, so the catalog does not rely on it: it
 // reads the `session` header of each recent file and compares its folder. The first record is a `title` record
@@ -14,7 +15,7 @@ import {
 const SCAN_LIMIT = 400;
 const HEADER_BYTES = 8 * 1024;
 
-async function sessionFiles(root, all = false) {
+export async function sessionFiles(root, all = false) {
   let directories;
   try {
     directories = (await fs.readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory());

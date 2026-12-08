@@ -7,6 +7,8 @@
     "ala": "bin/ala.mjs"
   },
   "exports": {
+    "./native-history": "./src/coding-agents/native-history.mjs",
+    "./native-models": "./src/coding-agents/native-models.mjs",
     "./native-observation": "./src/coding-agents/native-observation.mjs",
     "./transcript": "./src/transcript.mjs",
     "./package.json": "./package.json"

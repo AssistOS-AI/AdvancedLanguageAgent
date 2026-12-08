@@ -253,3 +253,49 @@ test('OpenCode completion is correlated to the submitted message despite a late 
   assert.deepEqual(matchNativeAnswer(events, prompt), { answer: 'NO', nativeSessionId: 'main' });
   await cleanup(); assert.equal(disposed, true);
 });
+
+test('Pi and OMP stream assistant text before completion and keep reasoning and child sessions out', async () => {
+  for (const agent of ['pi', 'omp']) {
+    const adapter = await getAgent(agent).observation();
+    assert.equal(adapter.streaming, true);
+    const handlers = {}, events = [];
+    adapter.install({ on: (name, fn) => { handlers[name] = fn; } }, event => events.push(event), () => 'turn-1');
+    const ctx = { hasUI: true, agent: { kind: 'main' }, sessionManager: { getSessionId: () => 'main' } };
+    const message = { role: 'assistant', content: [{ type: 'text', text: 'Hello world' }, { type: 'thinking', thinking: 'private' }] };
+    handlers.before_agent_start({ prompt }, ctx);
+    handlers.message_start({ message }, ctx);
+    const update = type => ({ message, assistantMessageEvent: { type, delta: 'Hello' } });
+    handlers.message_update(update('thinking_delta'), ctx);
+    handlers.message_update(update('text_delta'), { ...ctx, hasUI: false });
+    handlers.message_update(update('text_delta'), { ...ctx, sessionManager: { getSessionId: () => 'child' } });
+    assert.equal(events.length, 1);
+    handlers.message_update(update('text_delta'), ctx);
+    assert.deepEqual(events[1], { type: 'text-delta', sessionId: 'main', turnId: 'turn-1', messageId: 'message-1', sequence: 1, text: 'Hello' });
+    assert.deepEqual(matchNativeAnswer(events, prompt), {}, 'streamed text cannot finish the session timer');
+    handlers.message_end({ message }, ctx);
+    assert.equal(events[2].type, 'text-snapshot');
+    assert.equal(events[2].text, 'Hello world');
+    handlers.message_start({ message }, ctx);
+    handlers.message_update(update('text_delta'), ctx);
+    assert.equal(events[3].messageId, 'message-2');
+    assert.equal(events[3].sequence, 1);
+  }
+});
+
+test('generated observation writer persists bounded stream events without treating them as final answers', async t => {
+  const { home, id } = await fixture(t);
+  const config = await prepareNativeObservation({ agent: 'pi', home, targetHome: home, id });
+  t.after(config.cleanup);
+  const writer = path.join(home, 'writer.mjs');
+  await fs.copyFile(config.fileMounts[0].source, writer);
+  const { emit } = await import(writer);
+  emit(record('prompt', prompt));
+  const delta = { ...record('text-delta', 'YES'), messageId: 'message-1', sequence: 1 };
+  emit(delta);
+  emit({ ...delta, sequence: 0 });
+  emit({ ...delta, messageId: '../other' });
+  const result = await readNativeObservations({ home, id, cursor: 0 });
+  assert.equal(result.events.length, 2);
+  assert.deepEqual(result.events[1], delta);
+  assert.deepEqual(await readNativeAnswer({ home, id, cursor: 0, prompt }), {});
+});

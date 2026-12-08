@@ -11,6 +11,7 @@ import { interactiveArguments, listInteractiveSessions } from '../src/coding-age
 import { detectCodingAgentLogin } from '../src/coding-agents/logins.mjs';
 import { getAgent } from '../src/coding-agents/registry.mjs';
 import { agentFreeEnvironment, liveSandboxSkip } from './helpers.mjs';
+import { registerInteractive } from '../src/coding-agents/observation-catalog.mjs';
 
 const liveSkip = await liveSandboxSkip();
 const ID = '78abfde9-6e99-4a50-b97e-996fa1b6a3bd';
@@ -151,6 +152,10 @@ test('the agy catalog lists every interactive conversation of the folder, killed
   assert.deepEqual(await listInteractiveSessions({ home: join(home, 'missing'), cwd: '/project' }), []);
   assert.deepEqual(interactiveArguments({ resume: first }), ['--conversation', first]);
   assert.deepEqual(interactiveArguments(), []);
+  await registerInteractive(home, 'agy', robot, '/other');
+  assert.equal((await listInteractiveSessions({ home, cwd: '/project' })).some(row => row.id === robot), false);
+  await registerInteractive(home, 'agy', robot, '/project');
+  assert.equal((await listInteractiveSessions({ home, cwd: '/project' })).some(row => row.id === robot), true);
 });
 
 const FAKE_AGY = `#!/bin/sh

@@ -1,6 +1,10 @@
 import { hookSource } from '../../observation-config.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { streamFiles } from '../../observation-files.mjs';
+
+export const streaming = true;
+export const commands = { model: '/model', login: null };
 
 export async function normalize(input) {
   if (input.parent_session_id || !/^[a-zA-Z0-9_-]+$/u.test(input.session_id || '')) return [];
@@ -42,11 +46,19 @@ export async function complete(events, { home }) {
   }
 }
 
-export async function configure({ home, directory, writer, command, read }) {
+export async function configure({ home, directory, writer, command, read, node }) {
   const additions = ['pre_agent'].map(type => `\n[[hooks]]\n`
     + `name = "ala-observe-${type}"\ntype = "${type}"\ncommand = ${JSON.stringify(command)}\n`
     + (type === 'notification' ? '' : 'match = "main"\n')).join('');
-  return { files: [
+  return { commandPrefix: [node, `${directory}/launch.mjs`], files: [
+    ...await streamFiles(directory, { 'usage.mjs': new URL('./usage.mjs', import.meta.url), 'agent-models.mjs': new URL('./models.mjs', import.meta.url), 'native-stream.mjs': new URL('./stream.mjs', import.meta.url),
+      'native-launch.mjs': new URL('./stream-launch.mjs', import.meta.url),
+      'model-proxy.mjs': new URL('./model-proxy.mjs', import.meta.url) }),
+    { target: `${directory}/launch.mjs`, content: `import { launchVibe } from './native-launch.mjs';\n`
+      + `await launchVibe(process.argv.slice(2), ${JSON.stringify(`${directory}/proxy.mjs`)});\n` },
+    { target: `${directory}/proxy.mjs`, content: `import { emit } from './writer.mjs';\n`
+      + `import { startModels } from './model-channel.mjs';\nimport { proxyVibe } from './model-proxy.mjs';\n`
+      + `await proxyVibe(process.argv[2], emit, startModels);\n` },
     { target: `${directory}/hook.mjs`, content: hookSource(writer, normalize) },
     { target: `${home}/.vibe/hooks.toml`, content: await read('.vibe/hooks.toml') + additions }
   ] };

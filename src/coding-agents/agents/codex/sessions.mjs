@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // Codex keeps one rollout per conversation under `.codex/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`. Its first
 // record is `session_meta`, whose `originator` is `codex-tui` for the interactive interface; the app-server
 // executions ALA drives carry ALA's client name. `.codex/session_index.jsonl` holds the conversation names.
@@ -25,7 +26,7 @@ async function directories(directory) {
 }
 
 // Ordinary menus read recent rollouts; persistent index imports request the complete catalog.
-async function rollouts(root, all = false) {
+export async function rollouts(root, all = false) {
   const files = [];
   for (const year of await directories(root)) {
     for (const month of await directories(path.join(root, year))) {

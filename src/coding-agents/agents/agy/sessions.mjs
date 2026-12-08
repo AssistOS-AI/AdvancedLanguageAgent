@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // The Antigravity CLI keeps its conversations in `.gemini/antigravity-cli/conversations/<id>.db` and a catalog of
 // them in `.gemini/antigravity-cli/conversation_summaries.db`, whose `workspace_uris` names each conversation's folder
 // as `file://` URIs. Its interactive interface also appends every typed prompt to `.gemini/antigravity-cli/
@@ -9,6 +10,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isRegisteredInteractive } from '../../observation-catalog.mjs';
 
 import {
   jsonRecords, newestFirst, readSlice, requireSessionContext, requireSessionId, sessionLimit, sessionTitle, timestampOf
@@ -72,7 +74,8 @@ export async function listInteractiveSessions(options = {}, { open = openDatabas
     for (const row of database.prepare(QUERY).all()) {
       const id = row.conversation_id;
       if (typeof id !== 'string' || !CONVERSATION_ID.test(id) || row.parent_conversation_id) continue;
-      if (!history.has(id) && !String(row.title || '').trim()) continue;
+      if (!history.has(id) && !String(row.title || '').trim()
+          && !await isRegisteredInteractive(home, 'agy', id, cwd)) continue;
       if (!workspaceFolders(row.workspace_uris).includes(cwd) && !history.get(id)?.has(cwd)) continue;
       const title = sessionTitle(row.title || row.preview);
       if (!title && options.all !== true) continue;

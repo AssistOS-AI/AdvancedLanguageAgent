@@ -1,3 +1,4 @@
+export { readHistory } from './history.mjs';
 // Mistral Vibe keeps each conversation in `.vibe/logs/session/unified/<session id>/`. Its `meta.json` names the
 // session, its working folder, its title once Vibe generated one, and whether it is a subagent's child session or
 // archived. The history entries live in content-addressed `chunks/*.json` arrays; the first user message there is

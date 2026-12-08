@@ -19,5 +19,5 @@ export function hookSource(writer, normalize) {
   return `import { emit } from ${JSON.stringify(writer)};\nimport fs from 'node:fs/promises';\n`
     + `import path from 'node:path';\nconst normalize = ${normalize.toString()};\n`
     + `let data = '';\nfor await (const chunk of process.stdin) { data += chunk; if (data.length > 1048576) process.exit(1); }\n`
-    + `for (const event of await normalize(JSON.parse(data))) emit(event);\n`;
+    + `if (process.env.ALA_NATIVE_STREAM_ACTIVE !== '1') for (const event of await normalize(JSON.parse(data))) emit(event);\n`;
 }

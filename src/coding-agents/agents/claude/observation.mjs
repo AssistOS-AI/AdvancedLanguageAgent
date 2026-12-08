@@ -1,4 +1,9 @@
 import { commandHooks, hookSource, mergeHooks } from '../../observation-config.mjs';
+import { streamFiles } from '../../observation-files.mjs';
+
+export const streaming = true;
+export const terminalMode = 'simplified';
+export const commands = { model: '/model <id>', login: null };
 
 export function normalize(input) {
   if (input.agent_id || !input.session_id || !input.prompt_id) return [];
@@ -13,8 +18,14 @@ export function normalize(input) {
   return [];
 }
 
-export async function configure({ home, directory, writer, command, read }) {
-  return { files: [
+export async function configure({ home, directory, writer, command, read, node }) {
+  return { commandPrefix: [node, `${directory}/launch.mjs`], files: [
+    ...await streamFiles(directory, { 'usage.mjs': new URL('./usage.mjs', import.meta.url), 'native-stream.mjs': new URL('./native-stream.mjs', import.meta.url),
+      'native-launch.mjs': new URL('./stream-launch.mjs', import.meta.url),
+      'terminal.mjs': new URL('../../observation-terminal.mjs', import.meta.url),
+      'catalog.mjs': new URL('../../observation-catalog.mjs', import.meta.url) }),
+    { target: `${directory}/launch.mjs`, content: `import { launchClaude } from './native-launch.mjs';\n`
+      + `import { startModels } from './model-channel.mjs';\nimport { emit } from './writer.mjs';\nawait launchClaude(process.argv.slice(2), emit, startModels);\n` },
     { target: `${directory}/hook.mjs`, content: hookSource(writer, normalize) },
     { target: `${home}/.claude/settings.json`, content: mergeHooks(await read('.claude/settings.json'),
       commandHooks(['UserPromptSubmit', 'Stop', 'StopFailure'], command)) }

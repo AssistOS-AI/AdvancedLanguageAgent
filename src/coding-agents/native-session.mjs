@@ -9,8 +9,9 @@ import { canMountPrivateProc, findBubblewrap } from './sandbox.mjs';
 
 // An interactive session is the second execution lifetime ALA exposes: one coding agent runs in its own
 // terminal inside the same fail-closed sandbox as one-shot execution. ALA builds that sandbox and starts the
-// agent; it reads no standard input, takes no turn prompt, and writes no transcript, because the terminal, its
-// signals and its exit status belong to the coding agent. This module only builds the launch.
+// agent. Without observation the terminal belongs directly to the coding agent. An observation adapter may
+// wrap that command with a native protocol proxy or streaming terminal inside the same sandbox. This module
+// only builds the launch; it takes no turn prompt and writes no transcript.
 
 const TOKEN = /^[A-Za-z0-9_-]{1,128}$/u;
 // The session owns the caller's terminal, so nothing is piped: all three descriptors are inherited.
@@ -107,6 +108,7 @@ export function buildNativeSessionLaunch({
   if (Object.keys(instructions.env).length) {
     argv.unshift('/usr/bin/env', ...Object.entries(instructions.env).map(([key, value]) => `${key}=${value}`));
   }
+  argv.unshift(...(nativeObservation?.commandPrefix || []));
   try {
     // A caller-supplied login shell starts first so the agent inherits the caller's prepared profile. It is the
     // only program the sandbox starts before the agent, and it is replaced by the agent.
