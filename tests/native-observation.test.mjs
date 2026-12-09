@@ -35,10 +35,24 @@ test('all seven agents own an observation adapter and produce isolated launch co
   }
 });
 
+test('Codex observes its protocol without adding hooks or changing user hook settings', async t => {
+  const { home, id } = await fixture(t);
+  const original = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'user-owned-hook' }] }] } });
+  await fs.mkdir(path.join(home, '.codex'));
+  await fs.writeFile(path.join(home, '.codex/hooks.json'), original);
+  const config = await prepareNativeObservation({ agent: 'codex', home, targetHome: home, id });
+  t.after(config.cleanup);
+  assert.ok(config.commandPrefix.length > 0);
+  assert.ok(config.fileMounts.some(mount => mount.target.endsWith('/native-stream.mjs')));
+  assert.ok(config.fileMounts.every(mount => !mount.target.startsWith(home + '/')));
+  assert.ok(config.fileMounts.every(mount => !mount.target.endsWith('/hook.mjs')));
+  assert.equal(await fs.readFile(path.join(home, '.codex/hooks.json'), 'utf8'), original);
+});
+
 test('generated hook is executable, preserves settings and emits only structured root responses', async t => {
-  for (const agent of ['codex', 'claude']) {
+  for (const agent of ['claude']) {
     const { home, id } = await fixture(t);
-    const relative = agent === 'codex' ? '.codex/hooks.json' : '.claude/settings.json';
+    const relative = '.claude/settings.json';
     const original = JSON.stringify({ custom: true, hooks: { Stop: [{ hooks: [{ command: 'existing' }] }] } });
     await fs.mkdir(path.dirname(path.join(home, relative)), { recursive: true });
     await fs.writeFile(path.join(home, relative), original);

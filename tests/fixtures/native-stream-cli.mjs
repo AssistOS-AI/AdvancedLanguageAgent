@@ -98,12 +98,26 @@ if (agent === 'python') {
     }
   });
 } else if (args.includes('app-server')) {
-  let turn = 0;
+  let turn = 0, active;
   lines(record => {
+    if (record.method === 'config/read') send({ id: record.id, result: { config: { model: 'model-00', model_reasoning_effort: 'high' } } });
     if (record.method === 'model/list') send({ id: record.id, result: { data: models.map(id => ({ id, supportedReasoningEfforts: [{ reasoningEffort: 'high' }] })), nextCursor: null } });
     if (record.method === 'initialize') send({ id: record.id, result: {} });
-    if (record.method === 'thread/start' || record.method === 'thread/resume') send({ id: record.id, result: { thread: { id: root } } });
+    if (record.method === 'thread/start' || record.method === 'thread/resume') send({ id: record.id, result: {
+      thread: record.params?.ephemeral ? { id: 'title-helper', ephemeral: true, source: { feature: 'thread_title' } }
+        : { id: root }, model: record.params?.ephemeral ? 'title-model' : 'model-00'
+    } });
     if (record.method === 'turn/start') {
+      if (record.params.threadId === 'title-helper') {
+        const event = (method, params) => send({ method, params: { threadId: 'title-helper', turnId: 'title-turn', ...params } });
+        send({ id: record.id, result: { turn: { id: 'title-turn' } } });
+        event('turn/started', { turn: { id: 'title-turn' } });
+        event('item/started', { item: { type: 'userMessage', content: record.params.input } });
+        event('item/agentMessage/delta', { itemId: 'title-message', delta: 'Internal title' });
+        event('item/completed', { item: { id: 'title-message', type: 'agentMessage', text: 'Internal title' } });
+        event('turn/completed', { turn: { id: 'title-turn', status: 'completed' } });
+        return;
+      }
       process.stderr.write(`MODEL:${record.params.model}\nEFFORT:${record.params.effort}\n`);
       const id = `turn-${++turn}`;
       const event = (method, params) => send({ method, params: { threadId: root, turnId: id, ...params } });
@@ -111,11 +125,21 @@ if (agent === 'python') {
       event('turn/started', { turn: { id } });
       event('item/started', { item: { type: 'userMessage', content: record.params.input } });
       event('item/agentMessage/delta', { itemId: 'message', delta: 'Hello ' });
-      delayed(() => {
+      active = { id, timer: delayed(() => {
         event('item/agentMessage/delta', { itemId: 'message', delta: 'world' });
         event('item/completed', { item: { id: 'message', type: 'agentMessage', text: 'Hello world' } });
         event('turn/completed', { turn: { id, status: 'completed' } });
-      });
+        active = null;
+      }) };
+    }
+    if (record.method === 'turn/interrupt') {
+      if (record.params.threadId !== root || record.params.turnId !== active?.id) {
+        send({ id: record.id, error: { message: 'Wrong active turn' } }); return;
+      }
+      clearTimeout(active.timer);
+      send({ id: record.id, result: {} });
+      send({ method: 'turn/completed', params: { threadId: root, turn: { id: active.id, status: 'interrupted' } } });
+      active = null;
     }
   });
 } else if (args.includes('--remote')) {
@@ -124,7 +148,7 @@ if (agent === 'python') {
     'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64') } });
   request.on('error', () => process.exit(3));
   request.on('upgrade', (res, socket) => {
-    let buffer = Buffer.alloc(0), serial = 3;
+    let buffer = Buffer.alloc(0), serial = 3, started = false, firstPrompt, titleStarted = false;
     const write = record => {
       const bytes = Buffer.from(JSON.stringify(record)), mask = randomBytes(4);
       const header = Buffer.alloc(bytes.length < 126 ? 2 : 4);
@@ -141,14 +165,30 @@ if (agent === 'python') {
         if (length === 126) { if (buffer.length < 4) return; length = buffer.readUInt16BE(2); offset = 4; }
         if (buffer.length < offset + length) return;
         const record = JSON.parse(buffer.subarray(offset, offset + length)); buffer = buffer.subarray(offset + length);
-        if (record.id === 1) write({ id: 2, method: 'thread/start', params: {} });
-        if (record.id === 2) {
+        if (record.id === 1) {
+          write({ method: 'initialized' });
           process.stdout.write('READY\n');
           readline.createInterface({ input: process.stdin }).on('line', text => {
+            if (!started) {
+              started = true; firstPrompt = text;
+              write({ id: 2, method: 'thread/start', params: {} });
+              return;
+            }
             write({ id: ++serial, method: 'turn/start', params: { threadId: root, input: [{ type: 'text', text }] } });
           });
         }
-        if (record.method === 'turn/completed') process.stdout.write('DONE\n');
+        if (record.id === 2) write({ id: ++serial, method: 'turn/start', params: {
+          threadId: root, input: [{ type: 'text', text: firstPrompt }]
+        } });
+        if (record.method === 'item/started' && record.params.threadId === root && !titleStarted) {
+          titleStarted = true;
+          write({ id: 'title-start', method: 'thread/start', params: { ephemeral: true,
+            threadSource: { feature: 'thread_title' }, model: 'title-model' } });
+        }
+        if (record.id === 'title-start') write({ id: 'title-turn', method: 'turn/start', params: {
+          threadId: 'title-helper', model: 'title-model', input: [{ type: 'text', text: 'Internal title prompt' }]
+        } });
+        if (record.method === 'turn/completed' && record.params.threadId === root) process.stdout.write('DONE\n');
       }
     });
     socket.on('close', () => process.exit(0));

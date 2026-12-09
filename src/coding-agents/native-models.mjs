@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { usageController } from './native-usage.mjs';
+import { validControlRequest, controlSession } from './native-controls.mjs';
 
 const MAX_FRAME = 65536;
 export const isTransientModelError = error => ['ENOENT', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT'].includes(error?.code);
@@ -110,10 +111,13 @@ export async function serveModels(file, adapter) {
     socket.on('data', chunk => {
       if (admitted) return;
       buffer += chunk;
-      if (Buffer.byteLength(buffer) > 4096) { socket.destroy(); return; }
+      if (Buffer.byteLength(buffer) > 65536) { socket.destroy(); return; }
       if (!buffer.includes('\n')) return;
       admitted = true;
-      Promise.resolve().then(() => dispatch(JSON.parse(buffer.trim()))).then(
+      Promise.resolve().then(() => {
+        const request = JSON.parse(buffer.trim());
+        return validControlRequest(request) ? controlSession(adapter, request) : dispatch(request);
+      }).then(
         result => socket.end(JSON.stringify({ ok: true, ...result }) + '\n'),
         error => socket.end(JSON.stringify({ ok: false, message: error.message.slice(0, 512) }) + '\n')
       );
@@ -131,6 +135,15 @@ export async function serveModels(file, adapter) {
 
 export async function requestNativeModels({ home, id, request }) {
   if (!validModelRequest(request)) throw new Error('Invalid model request.');
+  return requestNativeChannel({ home, id, request });
+}
+
+export async function requestNativeControl({ home, id, request }) {
+  if (!validControlRequest(request)) throw new Error('Invalid session control request.');
+  return requestNativeChannel({ home, id, request });
+}
+
+async function requestNativeChannel({ home, id, request }) {
   let file = modelSocketPath(home, id);
   if (request.action === 'usage') {
     const usageFile = file.replace(/\.sock$/u, '.usage.sock');

@@ -79,12 +79,12 @@ export async function nativeChatCapabilities(agent) {
     name, nativeCommand, transport: name === 'model' ? 'webchat' : 'terminal',
     ...(name === 'model' ? { persistence: adapter.modelPersistence || 'conversation' } : {})
   })), { name: 'status', nativeCommand: null, transport: 'webchat' }], responseMode: adapter.streaming === true ? 'streaming' : 'completed-turn', history: 'native-session',
-  terminalMode: adapter.terminalMode || 'native' };
+  terminalMode: adapter.terminalMode || 'native', sessionControl: adapter.sessionControl || 'terminal' };
 }
 
 // Serialized into a private, read-only module mounted in this launch alone.
 function writeObservation(file, event) {
-  if (!event || !['prompt', 'answer', 'candidate', 'complete', 'error', 'text-delta', 'text-snapshot'].includes(event.type)
+  if (!event || !['prompt', 'answer', 'candidate', 'complete', 'error', 'cancelled', 'text-delta', 'text-snapshot'].includes(event.type)
       || !/^[A-Za-z0-9_-]{1,128}$/u.test(event.sessionId || '')
       || !/^[A-Za-z0-9_-]{1,128}$/u.test(event.turnId || '')) return;
   if (event.messageId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/u.test(event.messageId)) return;
@@ -133,6 +133,7 @@ export async function prepareNativeObservation({ agent, home, targetHome, id, no
       command: `${quote(node)} ${quote(`${target}/hook.mjs`)}` });
     const files = [{ target: writer, content },
       { target: `${target}/native-usage.mjs`, content: await fs.readFile(new URL('./native-usage.mjs', import.meta.url), 'utf8') },
+      { target: `${target}/native-controls.mjs`, content: await fs.readFile(new URL('./native-controls.mjs', import.meta.url), 'utf8') },
       { target: `${target}/models.mjs`, content: await fs.readFile(new URL('./native-models.mjs', import.meta.url), 'utf8') },
       { target: `${target}/model-channel.mjs`, content: `import { serveModels } from './models.mjs';\nexport const startModels = adapter => serveModels(${JSON.stringify(modelSocketPath(targetHome, id))}, adapter);\n`
         + `export const startUsage = adapter => serveModels(${JSON.stringify(modelSocketPath(targetHome, id).replace(/\.sock$/u, '.usage.sock'))}, adapter);\n` },

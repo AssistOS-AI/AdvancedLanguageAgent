@@ -25,7 +25,7 @@ export async function launchCodex(argv, emit, startModels) {
   backend.on('error', () => stop(1)); backend.on('close', code => stop(code || 0));
   const observe = createCodexObserver(emit);
   rpc = modelRpc(record => backend.stdin.write(JSON.stringify(record) + '\n'));
-  const models = codexModels(rpc.request);
+  const models = codexModels(rpc.request, args);
   backend.stdout.on('data', jsonLines(record => {
     if (rpc.receive(record)) return;
     models.receive(record);

@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { prepareNativeObservation, readNativeObservations } from '../src/coding-agents/native-observation.mjs';
 import { buildNativeSessionLaunch } from '../src/coding-agents/native-session.mjs';
-import { requestNativeModels } from '../src/coding-agents/native-models.mjs';
+import { requestNativeModels, requestNativeControl } from '../src/coding-agents/native-models.mjs';
 import { fullAccessPolicy } from '../src/coding-agents/native-interactive.mjs';
 import { liveSandboxSkip } from './helpers.mjs';
 import { isRegisteredInteractive } from '../src/coding-agents/observation-catalog.mjs';
@@ -27,6 +27,8 @@ async function launchFixture(t, agent, sandbox) {
   const source = await fs.readFile(new URL('./fixtures/native-stream-cli.mjs', import.meta.url), 'utf8');
   await fs.writeFile(binary, `#!${process.execPath}\n${source}`, { mode: 0o700 });
   const observation = await prepareNativeObservation({ agent, home, targetHome: sandbox ? '/home/ala' : home, id });
+  if (agent === 'codex') assert.ok(observation.fileMounts.every(mount => !mount.target.endsWith('/hooks.json')
+    && !mount.target.endsWith('/hook.mjs')), 'Codex streaming must not install hooks that require trust review');
   let launch;
   if (sandbox) launch = buildNativeSessionLaunch({ agent, binary, home, workspace, nativeObservation: observation,
     env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -63,6 +65,10 @@ for (const sandbox of [false, true]) for (const agent of ['codex', 'claude', 'ag
     { skip: sandbox ? await liveSandboxSkip() : false }, async t => {
       const fixture = await launchFixture(t, agent, sandbox);
       const models = request => requestNativeModels({ home: fixture.home, id: fixture.id, request });
+      if (agent === 'codex') {
+        assert.equal((await models({ action: 'status' })).current, 'model-00');
+        assert.deepEqual(await fixture.events(), [], 'model discovery before the first prompt creates no conversation events');
+      }
       const page = await models({ action: 'list', query: '', offset: 0 });
       assert.equal(page.models.length, 24); assert.equal(page.nextOffset, 24);
       assert.equal((await models({ action: 'list', query: 'model-64', offset: 0 })).models.length, 1);
@@ -85,6 +91,10 @@ for (const sandbox of [false, true]) for (const agent of ['codex', 'claude', 'ag
       assert.deepEqual(prompts.map(event => event.text), ['first prompt', 'second prompt']);
       assert.equal(new Set(prompts.map(event => event.sessionId)).size, 1);
       assert.equal(new Set(prompts.map(event => event.turnId)).size, 2);
+      if (agent === 'codex') {
+        assert.ok(completed.every(event => event.sessionId !== 'title-helper'), 'hidden title generation stays out of chat');
+        assert.equal((await models({ action: 'status' })).current, 'model-64', 'title model cannot replace the selected model');
+      }
       for (const prompt of prompts) {
         const turn = completed.filter(event => event.turnId === prompt.turnId);
         assert.deepEqual(turn.filter(event => event.type === 'text-delta').map(event => event.text), ['Hello ', 'world']);
@@ -100,6 +110,17 @@ for (const sandbox of [false, true]) for (const agent of ['codex', 'claude', 'ag
         await delay(30);
         fixture.child.stdin.write('after cancellation\n');
         await eventually(async () => (await fixture.events()).filter(event => event.type === 'answer').length === 3, 'continued after cancellation');
+      } else {
+        const control = request => requestNativeControl({ home: fixture.home, id: fixture.id, request });
+        // No more terminal input: send and cancel through the same sandboxed native process.
+        assert.equal((await control({ action: 'send', text: 'cancel this prompt' })).submitted, true);
+        await eventually(async () => (await fixture.events()).filter(event => event.type === 'prompt').length === 3, 'protocol prompt');
+        await assert.rejects(control({ action: 'send', text: 'duplicate while busy' }), /current turn/);
+        assert.equal((await control({ action: 'interrupt' })).stoppedConfirmed, true);
+        await eventually(async () => (await fixture.events()).some(event => event.type === 'cancelled'), 'confirmed native cancellation');
+        assert.equal((await control({ action: 'send', text: 'after cancellation' })).submitted, true);
+        await eventually(async () => (await fixture.events()).filter(event => event.type === 'answer').length === 3, 'continued through protocol');
+        assert.ok(!(await fixture.events()).some(event => event.type === 'error'));
       }
       assert.equal(fixture.child.exitCode, null, fixture.errors());
     });

@@ -25,9 +25,10 @@ export function createObservationStream(emit) {
       messages.set(messageId, { text: next, sequence });
       emit({ ...turn, type: snapshot ? 'text-snapshot' : 'text-delta', messageId, sequence, text });
     },
-    finish({ text, messageId, failed = false } = {}) {
+    finish({ text, messageId, failed = false, cancelled = false } = {}) {
       if (!turn) return;
-      if (failed || typeof text !== 'string' || Buffer.byteLength(text) > 65536) emit({ ...turn, type: 'error' });
+      if (cancelled) emit({ ...turn, type: 'cancelled' });
+      else if (failed || typeof text !== 'string' || Buffer.byteLength(text) > 65536) emit({ ...turn, type: 'error' });
       else if (typeof text === 'string') emit({ ...turn, type: 'answer', text,
         ...(validId(messageId) ? { messageId } : {}) });
       turn = null; messages.clear();
