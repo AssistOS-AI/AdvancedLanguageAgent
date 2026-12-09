@@ -66,9 +66,11 @@ for (const sandbox of [false, true]) for (const agent of ['codex', 'claude', 'ag
       const page = await models({ action: 'list', query: '', offset: 0 });
       assert.equal(page.models.length, 24); assert.equal(page.nextOffset, 24);
       assert.equal((await models({ action: 'list', query: 'model-64', offset: 0 })).models.length, 1);
-      assert.equal((await models({ action: 'set', model: 'model-64' })).model, 'model-64');
+      if (agent === 'agy') await assert.rejects(models({ action: 'set', model: 'model-64', effort: 'high' }), /supported/);
+      assert.equal((await models({ action: 'set', model: 'model-64', ...(agent === 'agy' ? {} : { effort: 'high' }) })).model, 'model-64');
       fixture.child.stdin.write('first prompt\n');
       await eventually(() => fixture.errors().includes('MODEL:model-64'), 'native model applied');
+      if (agent !== 'agy') await eventually(() => fixture.errors().includes('EFFORT:high'), 'native effort applied');
       const partial = await eventually(async () => {
         const events = await fixture.events(); return events.some(event => event.type === 'text-delta') && events;
       }, 'first delta');

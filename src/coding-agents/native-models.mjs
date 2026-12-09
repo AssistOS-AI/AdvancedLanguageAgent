@@ -4,11 +4,14 @@ import path from 'node:path';
 import { usageController } from './native-usage.mjs';
 
 const MAX_FRAME = 65536;
+export const isTransientModelError = error => ['ENOENT', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT'].includes(error?.code);
 export const validModelId = value => typeof value === 'string' && value.length > 0 && Buffer.byteLength(value) <= 256 && !/[\s\u0000-\u001f\u007f]/u.test(value);
+export const validEffort = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/u.test(value);
 export function validModelRequest(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   if (['status', 'usage'].includes(value.action)) return Object.keys(value).join(',') === 'action';
-  if (value.action === 'set') return Object.keys(value).sort().join(',') === 'action,model' && validModelId(value.model);
+  if (value.action === 'set') return ['action,model', 'action,effort,model'].includes(Object.keys(value).sort().join(','))
+    && validModelId(value.model) && (!Object.hasOwn(value, 'effort') || value.effort === null || validEffort(value.effort));
   return value.action === 'list' && Object.keys(value).sort().join(',') === 'action,offset,query'
     && typeof value.query === 'string' && value.query.length <= 128 && !/[\u0000-\u001f\u007f]/u.test(value.query)
     && Number.isSafeInteger(value.offset) && value.offset >= 0 && value.offset <= 10000;
@@ -22,13 +25,21 @@ export function modelSocketPath(home, id) {
 export function modelController(adapter) {
   const usage = usageController(adapter);
   let cache, expires = 0, loading, changing = false;
+  const effortState = async () => {
+    const effort = await adapter.effort?.();
+    return validEffort(effort) ? { effort } : {};
+  };
   const catalog = async () => {
     if (cache && Date.now() < expires) return cache;
     if (!loading) loading = Promise.resolve().then(() => adapter.list()).then(rows => {
       if (!Array.isArray(rows) || rows.length > 10000) throw new Error('Invalid native model catalog.');
       const seen = new Set();
       cache = rows.filter(row => validModelId(row?.id) && !seen.has(row.id) && seen.add(row.id)).map(row => ({
-        id: row.id, label: String(row.label || row.id).slice(0, 128), description: String(row.description || '').slice(0, 256)
+        id: row.id, label: String(row.label || row.id).slice(0, 128), description: String(row.description || '').slice(0, 256),
+        ...(Array.isArray(row.efforts) && row.efforts.length ? {
+          efforts: [...new Set(row.efforts.filter(validEffort))].slice(0, 16),
+          ...(row.efforts.includes(row.defaultEffort) && validEffort(row.defaultEffort) ? { defaultEffort: row.defaultEffort } : {})
+        } : {})
       }));
       expires = Date.now() + 30000;
       return cache;
@@ -38,26 +49,41 @@ export function modelController(adapter) {
   return async input => {
     if (!validModelRequest(input)) throw new Error('Invalid model request.');
     if (input.action === 'usage') return usage();
-    const rows = await catalog();
-    if (input.action === 'status') {
-      const current = await adapter.current?.();
-      return { current: validModelId(current) ? current : null,
-        modelState: validModelId(current) ? 'ready' : rows.length ? 'agent-default' : 'unavailable' };
+    if (await adapter.ready?.() === false) {
+      if (input.action === 'status') return { current: null, modelState: 'loading' };
+      throw new Error('The native session is still initializing. Try again shortly.');
     }
+    if (input.action === 'status') {
+      try {
+        let current = await adapter.current?.();
+        if (validModelId(current)) return { current, modelState: 'ready', ...await effortState() };
+        const rows = await catalog();
+        current = await adapter.current?.();
+        return { current: validModelId(current) ? current : null,
+          modelState: validModelId(current) ? 'ready' : rows.length ? 'agent-default' : 'unavailable', ...await effortState() };
+      } catch (error) {
+        if (isTransientModelError(error)) return { current: null, modelState: 'loading' };
+        throw error;
+      }
+    }
+    const rows = await catalog();
     if (input.action === 'list') {
       const query = input.query.toLowerCase();
       const matching = rows.filter(row => `${row.id} ${row.label} ${row.description}`.toLowerCase().includes(query));
       return { models: matching.slice(input.offset, input.offset + 24),
         nextOffset: input.offset + 24 < matching.length ? input.offset + 24 : null,
-        current: await adapter.current?.() || null };
+        current: await adapter.current?.() || null, ...await effortState() };
     }
-    if (!rows.some(row => row.id === input.model)) throw new Error('Choose a model from the available catalog.');
+    const selected = rows.find(row => row.id === input.model);
+    if (!selected) throw new Error('Choose a model from the available catalog.');
+    if (input.effort != null && !selected.efforts?.includes(input.effort)) throw new Error('Choose an effort supported by this model.');
     if (changing) throw new Error('Another model change is in progress.');
     changing = true;
     try {
       if (await adapter.busy?.()) throw new Error('Wait for the current turn to finish before changing model.');
-      const result = await adapter.set(input.model);
+      const result = await adapter.set(input.model, input.effort);
       return { model: input.model, ...(result?.pending ? { pending: true } : {}),
+        ...(Object.hasOwn(input, 'effort') ? { effort: result?.effort ?? input.effort } : {}), ...await effortState(),
         ...(adapter.persistence === 'agent-default' ? { persistence: 'agent-default' } : {}) };
     } finally { changing = false; }
   };
@@ -122,8 +148,9 @@ export async function requestNativeModels({ home, id, request }) {
     let buffer = '', complete = false;
     const fail = error => { socket.destroy(); reject(error); };
     socket.setEncoding('utf8');
-    socket.setTimeout(16000, () => fail(new Error('Model request timed out. Check the session before retrying.')));
-    socket.once('error', () => fail(new Error('Model controls are unavailable. Reopen this coding session.')));
+    socket.setTimeout(16000, () => fail(Object.assign(new Error('Model request timed out. Check the session before retrying.'), { code: 'ETIMEDOUT' })));
+    socket.once('error', error => fail(Object.assign(new Error('Model controls are unavailable. Reopen this coding session.'),
+      isTransientModelError(error) ? { code: error.code } : {})));
     socket.once('connect', () => socket.write(JSON.stringify(request) + '\n'));
     socket.on('data', chunk => {
       buffer += chunk;
@@ -135,6 +162,6 @@ export async function requestNativeModels({ home, id, request }) {
         else resolve(result);
       } catch { fail(new Error('Invalid model response.')); }
     });
-    socket.once('close', () => { if (!complete) reject(new Error('Model channel closed before confirmation.')); });
+    socket.once('close', () => { if (!complete) reject(Object.assign(new Error('Model channel closed before confirmation.'), { code: 'ECONNRESET' })); });
   }); } finally { await endpoint.close(); }
 }

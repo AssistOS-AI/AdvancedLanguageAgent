@@ -4,6 +4,27 @@ import { AGENT_NAMES } from '../src/coding-agents/registry.mjs';
 import { readNativeModelState } from '../src/coding-agents/native-model-state.mjs';
 import { modelController } from '../src/coding-agents/native-models.mjs';
 import { installModels } from '../src/coding-agents/agents/omp/models.mjs';
+import { vibeModels } from '../src/coding-agents/agents/vibe/models.mjs';
+
+test('Vibe reports loading before native session initialization and reads its reported model without catalog discovery', async () => {
+  let requests = 0;
+  const adapter = vibeModels(async () => {
+    requests++;
+    throw new Error('initialize must be the first request');
+  });
+  const dispatch = modelController(adapter);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    assert.deepEqual(await dispatch({ action: 'status' }), { current: null, modelState: 'loading' });
+  }
+  assert.equal(requests, 0);
+  await assert.rejects(dispatch({ action: 'list', query: '', offset: 0 }), /initializing/);
+  assert.equal(requests, 0);
+  adapter.receive({ result: { state: { session: { id: 'root', model: 'native-default' } } } });
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: 'native-default', modelState: 'ready' });
+  assert.equal(requests, 0);
+  adapter.receive({ params: { state: { session: { id: 'child', parentSessionId: 'root', model: 'child-model' } } } });
+  assert.equal((await dispatch({ action: 'status' })).current, 'native-default');
+});
 
 for (const agent of AGENT_NAMES) test(`${agent} model state reads native defaults without choosing or prompting`, async () => {
   let selected = 0;
@@ -22,8 +43,32 @@ test('model state distinguishes startup, read failure and missing login without 
   const input = { home: '/tmp/robot', id: 'a'.repeat(36), agent: 'omp', env: {} };
   const login = async () => ({ loggedIn: true });
   assert.equal((await readNativeModelState(input, { login, request: async () => { throw Object.assign(new Error('private path'), { code: 'ENOENT' }); } })).modelState, 'loading');
+  for (const code of ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']) {
+    assert.equal((await readNativeModelState(input, { login, request: async () => { throw Object.assign(new Error('private transport'), { code }); } })).modelState, 'loading');
+  }
   assert.deepEqual(await readNativeModelState(input, { login: async () => { throw new Error('private credential'); } }),
     { ok: true, current: null, modelState: 'unavailable' });
+});
+
+test('a known model is available even when native catalog discovery fails', async () => {
+  let catalogReads = 0;
+  const dispatch = modelController({ current: () => 'actual-model', list: async () => {
+    catalogReads++; throw new Error('Catalog unavailable');
+  } });
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: 'actual-model', modelState: 'ready' });
+  assert.equal(catalogReads, 0);
+  await assert.rejects(dispatch({ action: 'list', query: '', offset: 0 }), /Catalog unavailable/);
+});
+
+test('discovery may initialize the default model; transient failures remain loading', async () => {
+  let current = null, attempt = 0;
+  const dispatch = modelController({ current: () => current, list: async () => {
+    if (++attempt === 1) throw Object.assign(new Error('Still starting'), { code: 'ETIMEDOUT' });
+    current = 'discovered-default'; return [{ id: current }];
+  } });
+  assert.equal((await dispatch({ action: 'status' })).modelState, 'loading');
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: 'discovered-default', modelState: 'ready' });
+  assert.deepEqual(await modelController({ list: () => [] })({ action: 'status' }), { current: null, modelState: 'unavailable' });
 });
 
 test('OMP reads the live model facade after startup, rather than the original context snapshot', async () => {

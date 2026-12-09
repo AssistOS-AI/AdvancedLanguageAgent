@@ -12,8 +12,10 @@ export async function launchClaude(argv, emit, startModels) {
   if (!args.includes('--resume') && !args.includes('--session-id')) args.push('--session-id', sessionId);
   const child = childProcess(binary, [...args, '-p', '--input-format', 'stream-json', '--output-format',
     'stream-json', '--verbose', '--include-partial-messages'], env);
-  let terminal, pending, closeModels, model;
+  let terminal, pending, closeModels, model, effort;
   if (args.includes('--model')) model = args[args.indexOf('--model') + 1];
+  if (args.includes('--effort')) effort = args[args.indexOf('--effort') + 1];
+  const defaultEffort = effort ?? null;
   const controls = new Map();
   const observer = createClaudeObserver(event => {
     emit(event);
@@ -54,11 +56,18 @@ export async function launchClaude(argv, emit, startModels) {
     }
   }, () => stop(1)));
   const initialized = await control({ subtype: 'initialize' }).catch(error => { stop(1); throw error; });
-  const setModel = async id => { await control({ subtype: 'set_model', model: id }); model = id; };
+  const setModel = async (id, level) => {
+    if (level !== undefined) {
+      await control({ subtype: 'apply_flag_settings', settings: { model: id, effortLevel: level ?? defaultEffort } });
+      effort = level ?? defaultEffort;
+    } else await control({ subtype: 'set_model', model: id });
+    model = id;
+  };
   if (startModels) closeModels = await startModels({
     usage: () => usage.read(),
-    list: () => initialized.models?.map(row => ({ id: row.value, label: row.displayName, description: row.description })),
-    set: setModel, current: () => model, busy: () => Boolean(pending)
+    list: () => initialized.models?.map(row => ({ id: row.value, label: row.displayName, description: row.description,
+      efforts: row.supportedEffortLevels || [] })),
+    set: setModel, current: () => model, effort: () => effort, busy: () => Boolean(pending)
   }).catch(error => { stop(1); throw error; });
   terminal = streamTerminal({ close: () => stop(), interrupt: () => control({ subtype: 'interrupt' }),
     command: async (value, write) => {

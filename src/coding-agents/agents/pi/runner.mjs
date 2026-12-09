@@ -1,3 +1,5 @@
+import { piModelDetails } from './model-details.mjs';
+export { piModelDetails } from './model-details.mjs';
 import { fullAccessPolicy } from '../../native-interactive.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -149,14 +151,6 @@ export async function listPiModels({ binary, cwd, env, signal, sandbox, details 
   return parsePiModels(result.stdout);
 }
 
-export function piModelDetails(model) {
-  const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-  return { id: model.provider + '/' + model.id, label: model.name || model.id,
-    efforts: model.reasoning ? levels.filter((level) => {
-      const mapped = model.thinkingLevelMap?.[level];
-      return mapped !== null && (!['xhigh', 'max'].includes(level) || mapped !== undefined);
-    }) : [] };
-}
 
 async function listPiModelDetails(input) {
   const rpc = openJsonChannel(input, ['--mode', 'rpc', '--no-session', '--no-extensions', '--no-skills']);

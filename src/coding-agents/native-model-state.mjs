@@ -1,6 +1,6 @@
 import { getAgent } from './registry.mjs';
 import { detectCodingAgentLogin, homeEnvironment } from './logins.mjs';
-import { requestNativeModels } from './native-models.mjs';
+import { requestNativeModels, isTransientModelError } from './native-models.mjs';
 
 // Read-only state for a native terminal. No model is selected and no prompt is sent.
 export async function readNativeModelState({ home, id, agent, env = process.env }, {
@@ -15,6 +15,6 @@ export async function readNativeModelState({ home, id, agent, env = process.env 
     }
     return await request({ home, id, request: { action: 'status' } });
   } catch (error) {
-    return { ok: true, current: null, modelState: error.code === 'ENOENT' ? 'loading' : 'unavailable' };
+    return { ok: true, current: null, modelState: isTransientModelError(error) ? 'loading' : 'unavailable' };
   }
 }

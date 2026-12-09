@@ -1,3 +1,5 @@
+import { ompModelDetails } from './model-details.mjs';
+export { ompModelDetails } from './model-details.mjs';
 import { fullAccessPolicy } from '../../native-interactive.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -44,15 +46,6 @@ const MODEL_CATALOG_LIMIT = 32 * 1024 * 1024;
 
 // One OMP catalog entry as ALA's model detail: the selector OMP accepts in --model, its display name, and the
 // thinking levels it accepts in --thinking when it reasons.
-export function ompModelDetails(model) {
-  const id = typeof model?.selector === 'string' && model.selector ? model.selector : `${model?.provider}/${model?.id}`;
-  return {
-    id,
-    label: typeof model?.name === 'string' && model.name ? model.name : String(model?.id || id),
-    efforts: model?.reasoning && Array.isArray(model.thinking)
-      ? model.thinking.filter((level) => typeof level === 'string' && /^[A-Za-z0-9_-]+$/u.test(level)) : []
-  };
-}
 
 export function parseOmpModels(text) {
   let catalog;

@@ -74,8 +74,9 @@ for (const [agent, install] of [['pi', piModels], ['omp', ompModels]]) test(`${a
 
 test('Codex applies a selected catalog model to the same root next turn and never modifies a child turn', async () => {
   const adapter = codexModels(async method => { assert.equal(method, 'model/list'); return { data: [{ id: 'one' }, { id: 'two' }], nextCursor: null }; });
-  adapter.client({ id: 1, method: 'thread/start' }); adapter.receive({ id: 1, result: { thread: { id: 'root' }, model: 'one' } });
   const dispatch = modelController(adapter);
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: null, modelState: 'loading' });
+  adapter.client({ id: 1, method: 'thread/start' }); adapter.receive({ id: 1, result: { thread: { id: 'root' }, model: 'one' } });
   assert.deepEqual(await dispatch({ action: 'set', model: 'two' }), { model: 'two', pending: true });
   assert.equal(adapter.client({ method: 'turn/start', params: { threadId: 'child', model: 'one' } }).params.model, 'one');
   assert.deepEqual(adapter.client({ method: 'turn/start', params: { threadId: 'root', model: 'one', effort: 'high' } }).params,

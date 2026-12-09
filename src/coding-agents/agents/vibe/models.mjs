@@ -1,9 +1,11 @@
 import { vibeUsage } from './usage.mjs';
 
 export function vibeModels(request) {
-  let root, model, busy = false;
+  let root, model, effort, busy = false;
+  const defaults = new Map();
   const turns = new Set();
   return {
+    ready: () => Boolean(root),
     usage: async () => {
       if (!root) throw new Error('Account is still loading.');
       return vibeUsage(await request('account/read', { sessionId: root }));
@@ -11,17 +13,24 @@ export function vibeModels(request) {
     async list() {
       const result = await request('config/read', { ...(root ? { sessionId: root } : { cwd: process.cwd() }), refreshModelCatalog: true });
       model = result.config?.activeModel?.alias;
+      effort = result.config?.activeModel?.thinking;
+      for (const row of result.config?.models || []) if (!defaults.has(row.alias)) defaults.set(row.alias, row.thinking);
       return result.config?.models?.filter(row => !row.requires).map(row => ({
-        id: row.alias, label: row.displayName || row.name, description: row.source?.name || ''
+        id: row.alias, label: row.displayName || row.name, description: row.source?.name || '',
+        efforts: row.thinkingLevels?.some(level => level !== 'off') ? row.thinkingLevels : [], defaultEffort: defaults.get(row.alias)
       }));
     },
     current: () => model,
+    effort: () => effort,
     busy: () => busy,
-    async set(id) {
+    async set(id, level) {
       if (!root) throw new Error('Vibe is still opening the conversation. Try again shortly.');
-      const result = await request('config/model/write', { sessionId: root, modelAlias: id, sessionOnly: true });
+      const thinking = level === null ? defaults.get(id) : level;
+      const result = await request('config/model/write', { sessionId: root, modelAlias: id, sessionOnly: true,
+        ...(thinking != null ? { reasoningEffort: thinking } : {}) });
       if (result.rejected || result.failures?.length) throw new Error('Vibe refused this model.');
       model = id;
+      effort = thinking;
     },
     client(record) {
       if (record.method === 'turn/start' && record.params?.sessionId === root) {
@@ -34,12 +43,16 @@ export function vibeModels(request) {
       const state = record.result?.state || record.params?.state;
       if (state?.session?.id && !state.session.parentSessionId) {
         root = state.session.id;
+        model = state.session.model || model;
+        if (Object.hasOwn(state.session, 'reasoningEffort')) effort = state.session.reasoningEffort;
         busy = state.session.status?.type === 'running';
       }
       if (record.params?.sessionId !== root) return;
       if (record.method === 'turn/started') busy = true;
       if (record.method === 'turn/completed') busy = false;
-      if (record.method === 'config/updated' && record.params.config?.activeModel) model = record.params.config.activeModel.alias;
+      const active = record.method === 'runtime/updated' ? record.params.runtime?.config?.activeModel
+        : record.method === 'config/updated' ? record.params.config?.activeModel : null;
+      if (active) { model = active.alias; effort = active.thinking; }
     }
   };
 }

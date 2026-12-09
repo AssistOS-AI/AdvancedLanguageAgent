@@ -20,10 +20,20 @@ if (agent === 'python') {
   process.on('SIGTERM', () => child.kill('SIGTERM'));
   child.on('close', code => process.exit(code || 0));
 } else if (agent === 'vibe-app-server') {
-  let eventId = 0, turn = 0;
-  send({ id: 1, result: { state: { session: { id: root, parentSessionId: null } } } });
-  process.stderr.write('READY\n');
+  let eventId = 0, turn = 0, initialized = false;
+  const initialize = () => {
+    initialized = true;
+    send({ id: 1, result: { state: { session: { id: root, parentSessionId: null } } } });
+    process.stderr.write('READY\n');
+  };
+  if (process.env.ALA_TEST_DEFER_VIBE_INIT === '1') process.stderr.write('STARTING\n');
+  else initialize();
   lines(record => {
+    if (record.fixture === 'initialize') { initialize(); return; }
+    if (!initialized) {
+      process.stderr.write('PREMATURE_MODEL_REQUEST\n');
+      send({ id: record.id, error: { code: -32002, message: 'initialize must be the first request' } }); return;
+    }
     if (record.method === 'config/read') { send({ id: record.id, result: { config: {
       activeModel: { alias: 'model-0' }, models: models.map(alias => ({ alias, displayName: alias })) } } }); return; }
     if (record.method === 'config/model/write') {
@@ -48,7 +58,8 @@ if (agent === 'python') {
   if (!args.includes('--include-partial-messages') || !args.includes('-p')) process.exit(2);
   lines(record => {
     if (record.type === 'control_request') {
-      send({ type: 'control_response', response: { subtype: 'success', request_id: record.request_id, response: record.request.subtype === 'initialize' ? { models: models.map(value => ({ value, displayName: value })) } : {} } });
+      send({ type: 'control_response', response: { subtype: 'success', request_id: record.request_id, response: record.request.subtype === 'initialize' ? { models: models.map(value => ({ value, displayName: value, supportedEffortLevels: ['low', 'high'] })) } : {} } });
+      if (record.request.subtype === 'apply_flag_settings') process.stderr.write(`MODEL:${record.request.settings.model}\nEFFORT:${record.request.settings.effortLevel}\n`);
       if (record.request.subtype === 'set_model') process.stderr.write(`MODEL:${record.request.model}\n`);
       if (record.request.subtype === 'interrupt') {
         clearTimeout(timer); send({ type: 'result', session_id: sessionId, subtype: 'error_during_execution', is_error: true });
@@ -89,11 +100,11 @@ if (agent === 'python') {
 } else if (args.includes('app-server')) {
   let turn = 0;
   lines(record => {
-    if (record.method === 'model/list') send({ id: record.id, result: { data: models.map(id => ({ id })), nextCursor: null } });
+    if (record.method === 'model/list') send({ id: record.id, result: { data: models.map(id => ({ id, supportedReasoningEfforts: [{ reasoningEffort: 'high' }] })), nextCursor: null } });
     if (record.method === 'initialize') send({ id: record.id, result: {} });
     if (record.method === 'thread/start' || record.method === 'thread/resume') send({ id: record.id, result: { thread: { id: root } } });
     if (record.method === 'turn/start') {
-      process.stderr.write(`MODEL:${record.params.model}\n`);
+      process.stderr.write(`MODEL:${record.params.model}\nEFFORT:${record.params.effort}\n`);
       const id = `turn-${++turn}`;
       const event = (method, params) => send({ method, params: { threadId: root, turnId: id, ...params } });
       send({ id: record.id, result: { turn: { id } } });

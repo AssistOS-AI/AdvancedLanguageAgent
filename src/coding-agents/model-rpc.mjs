@@ -8,7 +8,10 @@ export function modelRpc(send) {
     request(method, params) {
       const id = prefix + ++serial;
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error('Native model request timed out.')); }, 12000);
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          reject(Object.assign(new Error('Native model request timed out.'), { code: 'ETIMEDOUT' }));
+        }, 12000);
         pending.set(id, { resolve, reject, timer });
         send({ jsonrpc: '2.0', id, method, params });
       });

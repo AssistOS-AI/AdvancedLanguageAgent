@@ -53,5 +53,5 @@ export async function configure({ directory, writer }) {
     + `import { startModels } from './model-channel.mjs';\nimport { installModels } from './agent-models.mjs';\n`
     + `const install = ${install.toString()};\nexport default api => { installModels(api, startModels); install(api, emit, randomUUID); };\n`;
   return { args: ['--extension', target], files: [{ target, content }, ...await observationFiles(directory, { 'usage.mjs': new URL('./usage.mjs', import.meta.url),
-    'agent-models.mjs': new URL('./models.mjs', import.meta.url) })] };
+    'model-details.mjs': new URL('./model-details.mjs', import.meta.url), 'agent-models.mjs': new URL('./models.mjs', import.meta.url) })] };
 }

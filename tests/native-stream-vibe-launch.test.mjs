@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requestNativeModels } from '../src/coding-agents/native-models.mjs';
 import { prepareNativeObservation, readNativeObservations } from '../src/coding-agents/native-observation.mjs';
 
-test('generated Vibe launcher preserves native stdio and journals only live assistant patches', async t => {
+for (const deferred of [false, true]) test(`generated Vibe launcher ${deferred ? 'waits for initialization and' : ''} preserves native stdio and live assistant patches`, async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ala-vibe-proxy-test-')), id = randomUUID();
   const bin = path.join(home, 'bin'); await fs.mkdir(bin);
   const source = await fs.readFile(new URL('./fixtures/native-stream-cli.mjs', import.meta.url), 'utf8');
@@ -21,7 +21,7 @@ test('generated Vibe launcher preserves native stdio and journals only live assi
     await fs.mkdir(path.dirname(mount.target), { recursive: true }); await fs.copyFile(mount.source, mount.target);
   }
   const child = spawn(prepared.commandPrefix[0], [...prepared.commandPrefix.slice(1), path.join(bin, 'vibe')],
-    { env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+    { env: { ...process.env, HOME: home, ALA_TEST_DEFER_VIBE_INIT: deferred ? '1' : '0' }, stdio: ['pipe', 'pipe', 'pipe'] });
   const exit = new Promise(resolve => child.on('close', resolve));
   t.after(async () => {
     child.kill('SIGTERM'); await exit; await prepared.cleanup();
@@ -34,8 +34,18 @@ test('generated Vibe launcher preserves native stdio and journals only live assi
     for (let i = 0; i < 500; i++) { assert.equal(child.exitCode, null, errors); const value = await fn(); if (value) return value; await delay(10); }
     assert.fail(`Vibe proxy timed out: ${errors}`);
   };
-  await eventually(() => errors.includes('READY'));
   const models = request => requestNativeModels({ home, id, request });
+  if (deferred) {
+    await eventually(() => errors.includes('STARTING'));
+    await eventually(() => fs.stat(path.join(home, '.ala-observations', `${id}.sock`)).catch(() => null));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      assert.equal((await models({ action: 'status' })).modelState, 'loading');
+    }
+    assert.equal(errors.includes('PREMATURE_MODEL_REQUEST'), false);
+    child.stdin.write(JSON.stringify({ fixture: 'initialize' }) + '\n');
+  }
+  await eventually(() => errors.includes('READY'));
+  assert.deepEqual(await models({ action: 'status' }), { ok: true, current: 'model-0', modelState: 'ready' });
   assert.equal((await models({ action: 'list', query: '', offset: 0 })).models.length, 24);
   assert.equal((await models({ action: 'set', model: 'model-64' })).model, 'model-64');
   await eventually(() => errors.includes('MODEL:model-64'));
