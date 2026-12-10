@@ -19,7 +19,7 @@ async function eventually(fn, label) {
   throw new Error(`Timed out: ${label}`);
 }
 
-async function launchFixture(t, agent, sandbox) {
+async function launchFixture(t, agent, sandbox, nativeArgs = []) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ala-stream-test-'));
   const home = path.join(root, 'home'), workspace = path.join(root, 'workspace'), id = randomUUID();
   await fs.mkdir(home); await fs.mkdir(workspace);
@@ -30,7 +30,7 @@ async function launchFixture(t, agent, sandbox) {
   if (agent === 'codex') assert.ok(observation.fileMounts.every(mount => !mount.target.endsWith('/hooks.json')
     && !mount.target.endsWith('/hook.mjs')), 'Codex streaming must not install hooks that require trust review');
   let launch;
-  if (sandbox) launch = buildNativeSessionLaunch({ agent, binary, home, workspace, nativeObservation: observation,
+  if (sandbox) launch = buildNativeSessionLaunch({ agent, binary, home, workspace, nativeArgs, nativeObservation: observation,
     env: { PATH: '/usr/bin:/bin' }, stdio: ['pipe', 'pipe', 'pipe'] });
   else {
     for (const mount of observation.fileMounts) {
@@ -38,7 +38,7 @@ async function launchFixture(t, agent, sandbox) {
       await fs.copyFile(mount.source, mount.target);
     }
     launch = { command: observation.commandPrefix[0], args: [...observation.commandPrefix.slice(1), binary,
-      ...fullAccessPolicy(agent).args], options: { cwd: workspace, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] } };
+      ...fullAccessPolicy(agent).args, ...nativeArgs], options: { cwd: workspace, env: { ...process.env, HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] } };
   }
   const child = spawn(launch.command, launch.args, launch.options);
   let output = '', errors = '';
@@ -57,8 +57,23 @@ async function launchFixture(t, agent, sandbox) {
     return output.includes(agent === 'codex' ? 'READY' : '> ');
   }, `${agent} ready: ${errors}`);
   const events = async () => (await readNativeObservations({ home, id, cursor: 0 })).events;
-  return { child, events, home, id, workspace, output: () => output, errors: () => errors };
+  return { child, events, home, id, workspace, exit, output: () => output, errors: () => errors };
 }
+
+for (const sandbox of [false, true]) test(`Codex ${sandbox ? 'sandboxed' : 'local'} remote resume stays idle and preserves terminal failure output`,
+  { skip: sandbox ? await liveSandboxSkip() : false }, async t => {
+    const fixture = await launchFixture(t, 'codex', sandbox, ['resume', '12345678-1234-1234-1234-123456789abc']);
+    assert.match(fixture.output(), /RESUMED/);
+    assert.deepEqual(await fixture.events(), [], 'resuming must not submit a prompt');
+    const status = await requestNativeModels({ home: fixture.home, id: fixture.id, request: { action: 'status' } });
+    assert.equal(status.current, 'model-00');
+    assert.equal((await requestNativeControl({ home: fixture.home, id: fixture.id,
+      request: { action: 'send', text: 'first prompt after resume' } })).submitted, true);
+    await eventually(async () => (await fixture.events()).some(event => event.type === 'answer'), 'resumed response');
+    fixture.child.stdin.write('fixture:close-error\n');
+    assert.equal(await fixture.exit, 7);
+    assert.match(fixture.errors(), /Native startup failure after disconnect/);
+  });
 
 for (const sandbox of [false, true]) for (const agent of ['codex', 'claude', 'agy']) {
   test(`${agent} generated ${sandbox ? 'sandboxed' : 'local'} launch streams before final and keeps one session across prompts`,

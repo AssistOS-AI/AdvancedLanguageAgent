@@ -102,7 +102,7 @@ function writeObservation(file, event) {
     if (!stat.isFile() || stat.nlink !== 1) return;
     // Refuse unbounded storage. Readers retain their timeout when observation is unavailable.
     if (stat.size > 64 * 1024 * 1024) return;
-    fsSync.writeSync(fd, JSON.stringify(event) + '\n');
+    fsSync.writeSync(fd, JSON.stringify({ ...event, timestamp: Date.now() }) + '\n');
   } finally { fsSync.closeSync(fd); }
 }
 

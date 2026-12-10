@@ -24,6 +24,7 @@ async function fixture(t) {
 }
 function verify(result) {
   assert.deepEqual(result.messages.map(row => [row.role, row.text]), [['user', 'Hello'], ['assistant', 'Saved answer']]);
+  assert.deepEqual(result.messages.map(row => row.timestamp), [1000, 2000]);
   assert.equal(result.truncated, false);
 }
 

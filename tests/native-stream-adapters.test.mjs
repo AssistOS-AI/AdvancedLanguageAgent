@@ -100,7 +100,8 @@ test('OpenCode plugin streams the subscribed text event before execution complet
   let hook, wake, ended = false;
   const done = await install({ session: {
     hook: async (name, fn) => { hook = fn; return { dispose() {} }; }, get: async () => ({}),
-    context: async () => [{ id: 'turn1', type: 'user' }, { id: 'm', type: 'assistant', time: { completed: 1 }, content: [{ type: 'text', text: 'YES' }] }]
+    context: async () => [{ id: 'turn1', type: 'user' }, { id: 'm', type: 'assistant', time: { completed: 1 }, content: [{ type: 'text', text: 'YES' }] },
+      { id: 'idle', type: 'idle', outcome: 'succeeded', time: { created: 2 } }]
   }, event: { subscribe({ signal, types }) {
     assert.ok(types.includes('session.text.delta'));
     signal.addEventListener('abort', () => { ended = true; wake?.(); });
@@ -115,5 +116,12 @@ test('OpenCode plugin streams the subscribed text event before execution complet
   assert.equal(events.at(-1).type, 'text-delta'); assert.deepEqual(matchNativeAnswer(events, 'check'), {});
   await push({ type: 'session.execution.succeeded', data: { sessionID: 'root' } });
   assert.equal(events.at(-1).messageId, 'm'); assert.equal(matchNativeAnswer(events, 'check').answer, 'YES');
+  await hook({ sessionID: 'root', messageID: 'turn2', prompt: { text: 'stop this' } });
+  await push({ type: 'session.execution.interrupted', data: { sessionID: 'root', reason: 'superseded' } });
+  assert.equal(events.at(-1).type, 'prompt', 'superseding the old execution does not cancel the new prompt');
+  await push({ type: 'session.execution.interrupted', created: 1, data: { sessionID: 'root', reason: 'user' } });
+  assert.equal(events.at(-1).type, 'prompt', 'a delayed interruption cannot cancel a later prompt');
+  await push({ type: 'session.execution.interrupted', created: Date.now(), data: { sessionID: 'root', reason: 'user' } });
+  assert.deepEqual(events.at(-1), { sessionId: 'root', turnId: 'turn2', type: 'cancelled' });
   await done();
 });

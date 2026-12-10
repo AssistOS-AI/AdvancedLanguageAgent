@@ -1,3 +1,4 @@
+import { openCodeContext } from './fixtures/opencode-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { prepareNativeObservation } from '../src/coding-agents/native-observation.mjs';
-import { requestNativeModels } from '../src/coding-agents/native-models.mjs';
+import { requestNativeModels, requestNativeControl } from '../src/coding-agents/native-models.mjs';
 
 for (const agent of ['pi', 'omp', 'opencode']) test(`${agent} generated extension exposes model controls from its private launch modules`, async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ala-model-ext-')), id = randomUUID();
@@ -30,12 +31,14 @@ for (const agent of ['pi', 'omp', 'opencode']) test(`${agent} generated extensio
       event: { async *subscribe({ signal }) { await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true })); } } };
     close = await plugin.default.setup(ctx);
     const usagePlugin = await import(pathToFileURL(`/tmp/ala-observation-${id}/plugin/tui.js`));
-    const closeUsage = await usagePlugin.default.setup({ location: { directory: process.cwd() },
-      ui: { router: { current: () => ({ sessionID: 'root' }) } },
-      data: { session: { get: () => ({ model: { providerID: 'opencode-go' } }) } },
-      client: { experimental: { usage: { limits: async () => ({ go: { weekly: { percent: 40, resetsAt: Date.now() + 86400000 } }, budgets: [] }) } } } });
+    const tui = openCodeContext({ resumed: true });
+    tui.ctx.client.experimental = { usage: { limits: async () => ({ go: { weekly: { percent: 40, resetsAt: Date.now() + 86400000 } }, budgets: [] }) } };
+    const closeUsage = await usagePlugin.default.setup(tui.ctx);
     const closeModels = close;
     close = async () => { closeUsage(); await closeModels(); };
+    const control = request => requestNativeControl({ home, id, request });
+    assert.equal((await control({ action: 'send', text: 'first prompt' })).submitted, true);
+    assert.equal((await control({ action: 'interrupt' })).stoppedConfirmed, true);
   } else {
     const extension = await import(pathToFileURL(`/tmp/ala-observation-${id}/extension.mjs`));
     const listeners = new Map(), model = { provider: 'vendor', id: 'one' };

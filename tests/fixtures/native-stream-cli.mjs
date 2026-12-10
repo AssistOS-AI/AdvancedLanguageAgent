@@ -143,12 +143,17 @@ if (agent === 'python') {
     }
   });
 } else if (args.includes('--remote')) {
+  const resuming = args.includes('resume');
+  if (resuming && args.some(arg => ['--sandbox', '-s', '--ask-for-approval', '-a'].includes(arg))) {
+    process.stderr.write('Permission overrides are not supported when resuming a remote task.\n');
+    process.exit(1);
+  }
   const socketPath = args[args.indexOf('--remote') + 1].slice('unix://'.length);
   const request = http.request({ socketPath, path: '/', headers: { Connection: 'Upgrade', Upgrade: 'websocket',
     'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64') } });
   request.on('error', () => process.exit(3));
   request.on('upgrade', (res, socket) => {
-    let buffer = Buffer.alloc(0), serial = 3, started = false, firstPrompt, titleStarted = false;
+    let buffer = Buffer.alloc(0), serial = 3, started = false, firstPrompt, titleStarted = false, closing = false;
     const write = record => {
       const bytes = Buffer.from(JSON.stringify(record)), mask = randomBytes(4);
       const header = Buffer.alloc(bytes.length < 126 ? 2 : 4);
@@ -167,8 +172,16 @@ if (agent === 'python') {
         const record = JSON.parse(buffer.subarray(offset, offset + length)); buffer = buffer.subarray(offset + length);
         if (record.id === 1) {
           write({ method: 'initialized' });
-          process.stdout.write('READY\n');
+          if (resuming) {
+            started = true;
+            write({ id: 2, method: 'thread/resume', params: { threadId: args[args.indexOf('resume') + 1] } });
+          } else process.stdout.write('READY\n');
           readline.createInterface({ input: process.stdin }).on('line', text => {
+            if (text === 'fixture:close-error') {
+              closing = true; socket.destroy();
+              setTimeout(() => { process.stderr.write('Native startup failure after disconnect\n'); process.exit(7); }, 100);
+              return;
+            }
             if (!started) {
               started = true; firstPrompt = text;
               write({ id: 2, method: 'thread/start', params: {} });
@@ -177,7 +190,8 @@ if (agent === 'python') {
             write({ id: ++serial, method: 'turn/start', params: { threadId: root, input: [{ type: 'text', text }] } });
           });
         }
-        if (record.id === 2) write({ id: ++serial, method: 'turn/start', params: {
+        if (record.id === 2 && resuming) process.stdout.write('RESUMED\nREADY\n');
+        if (record.id === 2 && !resuming) write({ id: ++serial, method: 'turn/start', params: {
           threadId: root, input: [{ type: 'text', text: firstPrompt }]
         } });
         if (record.method === 'item/started' && record.params.threadId === root && !titleStarted) {
@@ -191,7 +205,7 @@ if (agent === 'python') {
         if (record.method === 'turn/completed' && record.params.threadId === root) process.stdout.write('DONE\n');
       }
     });
-    socket.on('close', () => process.exit(0));
+    socket.on('close', () => { if (!closing) process.exit(0); });
     write({ id: 1, method: 'initialize', params: {} });
   });
   request.end();

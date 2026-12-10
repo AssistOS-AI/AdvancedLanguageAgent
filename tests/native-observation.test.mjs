@@ -256,6 +256,7 @@ test('OpenCode completion is correlated to the submitted message despite a late 
       { id: 'prompt-2', type: 'user' },
       { id: 'answer-2', type: 'assistant', time: { completed: 2 },
         content: [{ type: 'reasoning', text: 'YES' }, { type: 'text', text: 'NO' }] },
+      { id: 'idle-2', type: 'idle', outcome: 'succeeded', time: { created: 3 } },
     ],
   }, event: { subscribe: async function* () {
     await ready;
@@ -310,6 +311,8 @@ test('generated observation writer persists bounded stream events without treati
   emit({ ...delta, messageId: '../other' });
   const result = await readNativeObservations({ home, id, cursor: 0 });
   assert.equal(result.events.length, 2);
-  assert.deepEqual(result.events[1], delta);
+  const { timestamp, ...observedDelta } = result.events[1];
+  assert.deepEqual(observedDelta, delta);
+  assert.ok(Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= Date.now());
   assert.deepEqual(await readNativeAnswer({ home, id, cursor: 0, prompt }), {});
 });

@@ -7,7 +7,7 @@ import { AGENT_NAMES } from '../src/coding-agents/registry.mjs';
 
 test('all agents declare protocol controls or terminal fallback explicitly through capabilities', async () => {
   for (const agent of AGENT_NAMES) {
-    assert.equal((await nativeChatCapabilities(agent)).sessionControl, agent === 'codex' ? 'protocol' : 'terminal');
+    assert.equal((await nativeChatCapabilities(agent)).sessionControl, ['codex', 'opencode'].includes(agent) ? 'protocol' : 'terminal');
   }
   assert.deepEqual(await controlSession({}, { action: 'interrupt' }), { supported: false });
 });

@@ -38,7 +38,7 @@ export function historyResult(rows, { before }, truncated = false) {
     const raw = Buffer.from(row.text);
     const text = raw.length <= 65536 ? row.text : raw.subarray(0, 65532).toString('utf8');
     if (text !== row.text) truncated = true;
-    messages.push({ id, role: row.role, text }); bytes += Buffer.byteLength(text);
+    messages.push({ id, role: row.role, text, timestamp }); bytes += Buffer.byteLength(text);
     while (messages.length > 200 || bytes > 480000) { bytes -= Buffer.byteLength(messages.shift().text); truncated = true; }
   }
   return { messages, truncated };

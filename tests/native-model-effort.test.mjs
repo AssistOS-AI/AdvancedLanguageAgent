@@ -1,3 +1,4 @@
+import { openCodeContext } from './fixtures/opencode-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modelController, validModelRequest } from '../src/coding-agents/native-models.mjs';
@@ -52,16 +53,14 @@ test('Vibe uses its native thinking levels and resets to the catalog default wit
 });
 
 test('OpenCode applies the native variant, including a selection before the first prompt', async () => {
-  let selected;
-  const adapter = openCodeModels({ model: { list: async () => ({ data: [{ providerID: 'vendor', id: 'model', variants: [{ id: 'high' }] }] }) },
-    session: { get: async () => ({ model: selected }), active: async () => ({}), switchModel: async input => { selected = input.model; } } }, []);
-  const dispatch = modelController(adapter);
-  assert.equal((await dispatch({ action: 'set', model: 'vendor/model', effort: 'high' })).pending, true);
-  await adapter.prompt({ sessionID: 'root' });
-  assert.deepEqual(selected, { providerID: 'vendor', id: 'model', variant: 'high' });
+  const { ctx, sessions } = openCodeContext({ model: 'model', variant: 'high' });
+  const dispatch = modelController(openCodeModels(ctx, []));
+  assert.equal((await dispatch({ action: 'status' })).effort, 'high');
+  await dispatch({ action: 'set', model: 'vendor/model', effort: 'high' });
+  assert.deepEqual(sessions.get('root').model, { providerID: 'vendor', id: 'model', variant: 'high' });
   assert.equal((await dispatch({ action: 'status' })).effort, 'high');
   await dispatch({ action: 'set', model: 'vendor/model', effort: null });
-  assert.equal(selected.variant, undefined);
+  assert.equal(sessions.get('root').model.variant, undefined);
 });
 
 for (const [agent, install] of [['pi', piModels], ['omp', ompModels]]) test(`${agent} discovers reasoning levels and applies them through its extension`, async () => {

@@ -1,3 +1,4 @@
+import { openCodeContext } from './fixtures/opencode-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -99,16 +100,17 @@ test('Vibe selects only the current session, excludes locked models and preserve
   await dispatch({ action: 'set', model: 'one' });
 });
 
-test('OpenCode selects the root session via its native API and applies a pre-session choice before the first prompt', async () => {
-  const calls = [];
-  const ctx = { model: { list: async () => ({ data: [{ providerID: 'vendor', id: 'one', enabled: true }] }) },
-    session: { get: async ({ sessionID }) => ({ id: sessionID, ...(sessionID === 'child' ? { parentID: 'root' } : {}) }),
-      active: async () => ({}), switchModel: async value => calls.push(value) } };
+test('OpenCode uses the TUI model before the first prompt and selects only its root conversation', async () => {
+  const { ctx, calls, sessions } = openCodeContext();
   const adapter = openCodeModels(ctx, []), dispatch = modelController(adapter);
-  assert.equal((await dispatch({ action: 'set', model: 'vendor/one' })).pending, true);
-  await adapter.prompt({ sessionID: 'child' }); assert.equal(calls.length, 0);
-  await adapter.prompt({ sessionID: 'root' });
-  assert.deepEqual(calls, [{ sessionID: 'root', model: { providerID: 'vendor', id: 'one' } }]);
-  await adapter.receive({ type: 'session.viewed', data: { sessionID: 'child' } });
-  await dispatch({ action: 'set', model: 'vendor/one' }); assert.equal(calls.at(-1).sessionID, 'root');
+  assert.equal((await dispatch({ action: 'status' })).current, 'vendor/one');
+  assert.equal(calls.length, 0, 'model discovery never creates a conversation');
+  await dispatch({ action: 'set', model: 'vendor/one' });
+  assert.deepEqual(calls.at(-1), ['switchModel', { sessionID: 'root', model: { providerID: 'vendor', id: 'one' } }]);
+  sessions.set('child', { id: 'child', parentID: 'root' });
+  ctx.ui.router.navigate({ type: 'session', sessionID: 'child' });
+  await dispatch({ action: 'set', model: 'vendor/one' });
+  assert.equal(calls.at(-1)[1].sessionID, 'root', 'a child view does not retarget the launch');
+  const child = openCodeModels(ctx, ['--session', 'child']);
+  await assert.rejects(child.set('vendor/one'), /main session/);
 });
