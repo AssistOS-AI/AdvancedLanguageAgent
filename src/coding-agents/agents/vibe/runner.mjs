@@ -149,7 +149,7 @@ export async function runVibe(input) {
 }
 
 // The model list is Vibe's effective configuration: the built-in Mistral models, every [[models]] entry of the user's
-// and the project's config.toml, and, with the catalog enabled and a Mistral key in the environment or VIBE_HOME/.env,
+// and the project's config.toml, and, with the catalog enabled and a stored OIDC login or Mistral API key,
 // the account's model catalog that Vibe itself fetches at the start of a session, each with the thinking levels it
 // accepts. Vibe has no command that prints it, so the interpreter of Vibe's own Python environment loads the
 // configuration the way Vibe does, applies the catalog with Vibe's own function, and prints it. A catalog that cannot
@@ -160,6 +160,29 @@ from vibe.core.config.harness_files._harness_manager import init_harness_files_m
 from vibe.core.config.default_orchestrator import build_default_orchestrator
 init_harness_files_manager("user", "project")
 
+async def account_catalog(config):
+    from vibe.core.config.vibe_schema import load_dotenv_values
+    load_dotenv_values()
+    try:
+        from vibe.core.platform_auth._mistral import mistral_credentials
+    except ImportError:
+        # Older Vibe releases predate the native OIDC-aware credential provider.
+        from vibe.core.model_catalog.models import parse_model_catalog_response
+        provider = next(p for p in config.providers if p.name == "mistral")
+        key = os.environ.get(provider.api_key_env_var or "MISTRAL_API_KEY", "")
+        if not key:
+            return None
+        url = provider.api_base.rstrip("/") + "/model-catalog?surface=vibe-code"
+        request = urllib.request.Request(url, headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return parse_model_catalog_response(json.loads(response.read(8 * 1024 * 1024)))
+    from vibe.core.model_catalog.client import fetch_model_catalog
+    mistral = mistral_credentials(config)
+    if mistral is None:
+        return None
+    # Vibe owns credential selection, token refresh, tenant headers and destination restrictions.
+    return await fetch_model_catalog(mistral.provider.api_base, mistral.credentials)
+
 async def main():
     orchestrator = await build_default_orchestrator()
     config = orchestrator.config
@@ -168,20 +191,11 @@ async def main():
     if getattr(config, "enable_model_catalog", getattr(config, "experimental_enable_model_catalog", False)):
         try:
             from vibe.core.config.layers.model_catalog import apply_model_catalog
-            from vibe.core.config.vibe_schema import load_dotenv_values
-            from vibe.core.model_catalog.models import parse_model_catalog_response
-            load_dotenv_values()
-            provider = next(p for p in config.providers if p.name == "mistral")
-            key = os.environ.get(provider.api_key_env_var or "MISTRAL_API_KEY", "")
-            if key:
-                url = provider.api_base.rstrip("/") + "/model-catalog?surface=vibe-code"
-                request = urllib.request.Request(url, headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
-                with urllib.request.urlopen(request, timeout=10) as response:
-                    catalog = parse_model_catalog_response(json.loads(response.read(8 * 1024 * 1024)))
-                if catalog is not None:
-                    await apply_model_catalog(orchestrator, catalog)
-                    config = orchestrator.config
-                    source = "account"
+            catalog = await account_catalog(config)
+            if catalog is not None:
+                await apply_model_catalog(orchestrator, catalog)
+                config = orchestrator.config
+                source = "account"
         except Exception as error:
             source = "local: " + type(error).__name__
     print(${JSON.stringify(MODELS_MARKER)} + json.dumps({"source": source, "models": [

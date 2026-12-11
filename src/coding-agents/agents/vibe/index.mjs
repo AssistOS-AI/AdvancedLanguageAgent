@@ -1,13 +1,22 @@
 import path from 'node:path';
 
 import { defineAgent } from '../../define-agent.mjs';
-import { readDotenvValue } from '../../login-helpers.mjs';
+import { readDotenvValue, readJson } from '../../login-helpers.mjs';
 import { SANDBOX_HOME } from '../../paths.mjs';
 
 // Mistral Vibe keeps its configuration, sessions and the stored API key under VIBE_HOME (default ~/.vibe).
-// Its browser sign-in mints an ordinary Mistral API key. Vibe stores a key in the operating-system keyring when
-// one answers and otherwise in VIBE_HOME/.env; the sandbox selects the failing keyring backend, so the key a person
-// stores there always lands in that file, where ALA can see it.
+// Browser sign-in stores an OIDC bundle; API-key sign-in stores MISTRAL_API_KEY in .env.
+// The failing keyring backend makes both forms persist in this home's files.
+async function detectLogin(directory) {
+  if (await readDotenvValue(path.join(directory, '.env'), 'MISTRAL_API_KEY')) return true;
+  const store = await readJson(path.join(directory, 'oidc_tokens.json'));
+  if (store?.version !== 1) return false;
+  try {
+    const tokens = JSON.parse(store.entries?.['cli-oidc:v1:tokens']);
+    return tokens?.version === 1 && ['access_token', 'refresh_token', 'id_token']
+      .some((key) => typeof tokens[key] === 'string' && tokens[key].trim() !== '');
+  } catch { return false; }
+}
 export default defineAgent({
   name: 'vibe',
   label: 'Mistral Vibe',
@@ -40,8 +49,8 @@ export default defineAgent({
     credentialEnv: ['MISTRAL_API_KEY']
   },
   login: {
-    files: ['.env'],
-    detect: async (directory) => Boolean(await readDotenvValue(path.join(directory, '.env'), 'MISTRAL_API_KEY'))
+    files: ['.env', 'oidc_tokens.json'],
+    detect: detectLogin
   },
   nativeInstructions: ({ text, name }) => ({ args: ['--agent', name],
     env: { VIBE_AGENT_PATHS: JSON.stringify([`/tmp/${name}`]) },
