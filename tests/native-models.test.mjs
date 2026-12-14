@@ -14,7 +14,7 @@ import { installModels as ompModels } from '../src/coding-agents/agents/omp/mode
 
 const rows = Array.from({ length: 65 }, (_, i) => ({ id: `vendor/model-${i}`, label: `Model ${i}`, secret: 'never expose' }));
 const list = (query = '', offset = 0) => ({ action: 'list', query, offset });
-test('native catalog pages and searches all models, caches reads, and rejects unsafe or unavailable selections', async () => {
+test('native catalog pages and searches all models, caches reads, and rejects unsafe selections', async () => {
   let calls = 0, selected, busy = false;
   const dispatch = modelController({ list: async () => { calls++; return rows; }, set: async id => { selected = id; }, busy: () => busy });
   const first = await dispatch(list());
@@ -23,7 +23,7 @@ test('native catalog pages and searches all models, caches reads, and rejects un
   assert.equal((await dispatch(list('', 48))).models.length, 17);
   assert.equal((await dispatch(list('model-64'))).models[0].id, rows[64].id);
   assert.equal(calls, 1);
-  for (const input of [{ action: 'set', model: 'unknown' }, { action: 'set', model: '\x1bmodel' },
+  for (const input of [{ action: 'set', model: '\x1bmodel' },
     { ...list(), offset: -1 }, { ...list(), path: '/private' }]) await assert.rejects(dispatch(input));
   busy = true;
   await assert.rejects(dispatch({ action: 'set', model: rows[0].id }), /current turn/);

@@ -16,7 +16,6 @@ export function modelState(connection, sessionId, initial = {}) {
     },
     async set(model, effort) {
       if (effort !== undefined && effort !== null) throw new Error('Devin reasoning variants are selected by model ID; separate effort is unsupported.');
-      if (!list().some(row => row.id === model)) throw new Error(`Devin does not advertise model: ${model}`);
       if (model === current()) return;
       const result = await connection.request('session/set_config_option', { sessionId, configId: 'model', value: model });
       if (!Array.isArray(result?.configOptions)) throw new Error('Devin did not confirm the model change.');

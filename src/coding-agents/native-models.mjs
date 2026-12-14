@@ -69,17 +69,18 @@ export function modelController(adapter) {
         throw error;
       }
     }
-    const rows = await catalog();
     if (input.action === 'list') {
+      const rows = await catalog();
       const query = input.query.toLowerCase();
       const matching = rows.filter(row => `${row.id} ${row.label} ${row.description}`.toLowerCase().includes(query));
       return { models: matching.slice(input.offset, input.offset + 24),
         nextOffset: input.offset + 24 < matching.length ? input.offset + 24 : null,
         current: await adapter.current?.() || null, ...await effortState() };
     }
-    const selected = rows.find(row => row.id === input.model);
-    if (!selected) throw new Error('Choose a model from the available catalog.');
-    if (input.effort != null && !selected.efforts?.includes(input.effort)) throw new Error('Choose an effort supported by this model.');
+    if (input.effort != null) {
+      const selected = (await catalog()).find(row => row.id === input.model);
+      if (!selected?.efforts?.includes(input.effort)) throw new Error('Choose an effort supported by this model.');
+    }
     if (changing) throw new Error('Another model change is in progress.');
     changing = true;
     try {

@@ -3,6 +3,9 @@ import { vibeUsage } from './usage.mjs';
 export function vibeModels(request) {
   let root, model, effort, busy = false;
   const defaults = new Map();
+  const rememberDefaults = config => {
+    for (const row of config?.models || []) if (!defaults.has(row.alias)) defaults.set(row.alias, row.thinking);
+  };
   const turns = new Set();
   return {
     ready: () => Boolean(root),
@@ -14,7 +17,7 @@ export function vibeModels(request) {
       const result = await request('config/read', { ...(root ? { sessionId: root } : { cwd: process.cwd() }), refreshModelCatalog: true });
       model = result.config?.activeModel?.alias;
       effort = result.config?.activeModel?.thinking;
-      for (const row of result.config?.models || []) if (!defaults.has(row.alias)) defaults.set(row.alias, row.thinking);
+      rememberDefaults(result.config);
       return result.config?.models?.filter(row => !row.requires).map(row => ({
         id: row.alias, label: row.displayName || row.name, description: row.source?.name || '',
         efforts: row.thinkingLevels?.some(level => level !== 'off') ? row.thinkingLevels : [], defaultEffort: defaults.get(row.alias)
@@ -25,6 +28,10 @@ export function vibeModels(request) {
     busy: () => busy,
     async set(id, level) {
       if (!root) throw new Error('Vibe is still opening the conversation. Try again shortly.');
+      // Reset needs native effort metadata even when no model menu has been opened.
+      if (level === null && !defaults.has(id)) {
+        rememberDefaults((await request('config/read', { sessionId: root, refreshModelCatalog: true })).config);
+      }
       const thinking = level === null ? defaults.get(id) : level;
       const result = await request('config/model/write', { sessionId: root, modelAlias: id, sessionOnly: true,
         ...(thinking != null ? { reasoningEffort: thinking } : {}) });

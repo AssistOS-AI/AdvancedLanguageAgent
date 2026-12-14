@@ -52,6 +52,22 @@ test('Vibe uses its native thinking levels and resets to the catalog default wit
   assert.equal((await dispatch({ action: 'set', model: 'model', effort: null })).effort, 'low');
 });
 
+test('Vibe can reset effort without a prior catalog listing and model-only selection reads no catalog', async () => {
+  const calls = [];
+  const adapter = vibeModels(async (method, params) => {
+    calls.push({ method, params });
+    return method === 'config/read' ? { config: { models: [{ alias: 'model', thinking: 'low' }] } } : {};
+  });
+  adapter.receive({ result: { state: { session: { id: 'root' } } } });
+  const dispatch = modelController(adapter);
+  await dispatch({ action: 'set', model: 'model' });
+  assert.deepEqual(calls.map(row => row.method), ['config/model/write']);
+  await dispatch({ action: 'set', model: 'model', effort: null });
+  assert.deepEqual(calls.at(-1), { method: 'config/model/write', params: {
+    sessionId: 'root', modelAlias: 'model', sessionOnly: true, reasoningEffort: 'low' } });
+  assert.equal((await dispatch({ action: 'status' })).effort, 'low');
+});
+
 test('OpenCode applies the native variant, including a selection before the first prompt', async () => {
   const { ctx, sessions } = openCodeContext({ model: 'model', variant: 'high' });
   const dispatch = modelController(openCodeModels(ctx, []));

@@ -10,10 +10,14 @@ export function modelState(connection, sessionId, initial = {}) {
     efforts: row.value === current() ? choices(option('effortLevel')).map(level => level.value) : [],
   }));
   const setOption = async (id, value) => {
-    if (!choices(option(id)).some(row => row.value === value)) throw new Error(`Kiro does not advertise ${id}: ${value}`);
+    // The initial model catalog can arrive after session/new; native selection is authoritative.
+    if (id !== 'model' && !choices(option(id)).some(row => row.value === value)) {
+      throw new Error(`Kiro does not advertise ${id}: ${value}`);
+    }
     const result = await connection.request('session/set_config_option', { sessionId, configId: id, value });
     if (!Array.isArray(result?.configOptions)) throw new Error('Kiro did not confirm the configuration change.');
     options = result.configOptions;
+    if (option(id)?.currentValue !== value) throw new Error(`Kiro did not apply the requested ${id}.`);
   };
   return {
     list, current, effort,
