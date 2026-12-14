@@ -15,7 +15,8 @@ const expected = {
   opencode: ['--standalone', '--auto'], pi: ['--approve'], omp: ['--auto-approve'],
   claude: ['--permission-mode', 'bypassPermissions'], vibe: ['--auto-approve', '--trust'],
   agy: ['--dangerously-skip-permissions'],
-  kiro: ['chat', '--v3', '--trust-all-tools', '--trust-workspace']
+  kiro: ['chat', '--v3', '--trust-all-tools', '--trust-workspace'],
+  devin: ['--permission-mode', 'bypass', '--respect-workspace-trust', 'false', '--process-model', 'in-process']
 };
 
 for (const agent of AGENT_NAMES) {

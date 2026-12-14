@@ -17,10 +17,10 @@ const OFFERED = [
   'GROQ_API_KEY', 'HTTP_PROXY', 'LANG', 'MISTRAL_API_KEY', 'NODE_EXTRA_CA_CERTS', 'OMP_DIR', 'OPENAI_API_KEY',
   'OPENAI_BASE_URL', 'OPENAI_ORGANIZATION', 'OPENAI_PROJECT', 'OPENCODE_CONFIG_CONTENT', 'OPENCODE_ENABLE_EXA',
   'OPENCODE_SERVER_PASSWORD', 'OPENCODE_SERVER_USERNAME', 'OPENROUTER_API_KEY', 'PI_OFFLINE', 'TOGETHER_API_KEY',
-  'KIRO_API_KEY', 'UNRELATED_SECRET', 'VIBE_HOME', 'VIBE_MCP_SERVERS', 'XAI_API_KEY'
+  'WINDSURF_API_KEY', 'KIRO_API_KEY', 'UNRELATED_SECRET', 'VIBE_HOME', 'VIBE_MCP_SERVERS', 'XAI_API_KEY'
 ];
 const STATE_DIRECTORIES = ['.codex', '.claude', '.omp', '.pi/agent', '.config/opencode', '.local/share/opencode',
-  '.cache/opencode', '.local/state/opencode', '.vibe', '.gemini/antigravity-cli', '.gemini/config', '.kiro', '.local/share/kiro-cli'];
+  '.cache/opencode', '.local/state/opencode', '.vibe', '.gemini/antigravity-cli', '.gemini/config', '.kiro', '.local/share/kiro-cli', '.local/share/devin', '.config/devin', '.devin'];
 
 for (const backend of AGENT_NAMES) {
   test(`${backend} sandbox profile stays pinned`, async (context) => {
@@ -41,7 +41,7 @@ for (const backend of AGENT_NAMES) {
 
 test('only OpenCode receives the OpenCode server credentials', () => {
   const env = { OPENCODE_SERVER_USERNAME: 'user', OPENCODE_SERVER_PASSWORD: 'secret' };
-  for (const backend of ['codex', 'pi', 'omp', 'claude', 'vibe', 'agy', 'kiro']) {
+  for (const backend of ['codex', 'pi', 'omp', 'claude', 'vibe', 'agy', 'kiro', 'devin']) {
     const values = sandboxEnvironment(backend, [], env);
     assert.equal(values.OPENCODE_SERVER_USERNAME, undefined, backend);
     assert.equal(values.OPENCODE_SERVER_PASSWORD, undefined, backend);

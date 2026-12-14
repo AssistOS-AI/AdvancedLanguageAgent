@@ -13,8 +13,8 @@ test('all ALA adapters declare streaming and own command/terminal capabilities',
     const result = await nativeChatCapabilities(agent);
     assert.equal(result.responseMode, 'streaming', agent);
     assert.deepEqual(result.commands.map(command => command.name), ['model', 'login', 'status']);
-    assert.equal(result.terminalMode, ['claude', 'agy', 'kiro'].includes(agent) ? 'simplified' : 'native');
-    assert.equal(result.simultaneousViews, !['claude', 'agy', 'kiro'].includes(agent), agent);
+    assert.equal(result.terminalMode, ['claude', 'agy', 'kiro', 'devin'].includes(agent) ? 'simplified' : 'native');
+    assert.equal(result.simultaneousViews, !['claude', 'agy', 'kiro', 'devin'].includes(agent), agent);
   }
   await assert.rejects(nativeChatCapabilities('unknown'));
 });

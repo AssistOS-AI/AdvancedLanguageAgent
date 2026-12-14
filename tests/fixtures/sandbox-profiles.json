@@ -308,5 +308,41 @@
         "purpose": "agent-state"
       }
     ]
+  },
+  "devin": {
+    "environment": {
+      "HOME": "/home/ala",
+      "HTTP_PROXY": "offered",
+      "LANG": "offered",
+      "LOGNAME": "ala",
+      "NODE_EXTRA_CA_CERTS": "offered",
+      "TMPDIR": "/tmp",
+      "USER": "ala",
+      "WINDSURF_API_KEY": "offered",
+      "XDG_CACHE_HOME": "/home/ala/.cache",
+      "XDG_CONFIG_HOME": "/home/ala/.config",
+      "XDG_DATA_HOME": "/home/ala/.local/share",
+      "XDG_STATE_HOME": "/home/ala/.local/state"
+    },
+    "mounts": [
+      {
+        "source": "<home>/.local/share/devin",
+        "target": "/home/ala/.local/share/devin",
+        "writable": true,
+        "purpose": "agent-state"
+      },
+      {
+        "source": "<home>/.config/devin",
+        "target": "/home/ala/.config/devin",
+        "writable": true,
+        "purpose": "agent-state"
+      },
+      {
+        "source": "<home>/.devin",
+        "target": "/home/ala/.devin",
+        "writable": true,
+        "purpose": "agent-state"
+      }
+    ]
   }
 }
