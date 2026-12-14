@@ -14,7 +14,8 @@ const expected = {
   codex: ['--sandbox', 'danger-full-access', '--ask-for-approval', 'never'],
   opencode: ['--standalone', '--auto'], pi: ['--approve'], omp: ['--auto-approve'],
   claude: ['--permission-mode', 'bypassPermissions'], vibe: ['--auto-approve', '--trust'],
-  agy: ['--dangerously-skip-permissions']
+  agy: ['--dangerously-skip-permissions'],
+  kiro: ['chat', '--v3', '--trust-all-tools', '--trust-workspace']
 };
 
 for (const agent of AGENT_NAMES) {

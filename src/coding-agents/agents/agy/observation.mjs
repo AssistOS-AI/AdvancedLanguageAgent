@@ -44,7 +44,7 @@ export async function normalize(input) {
   } finally { await handle.close(); }
 }
 
-export async function configure({ home, directory, writer, command, read, node }) {
+export async function configureNative({ home, directory, writer, command, read, cwd }) {
   // Unlike the other hook formats, this file maps names to definitions, with flat event handler arrays.
   const config = JSON.parse(await read('.gemini/config/hooks.json') || '{}');
   if (!config || Array.isArray(config) || typeof config !== 'object') throw new Error('Invalid hook settings.');
@@ -52,6 +52,15 @@ export async function configure({ home, directory, writer, command, read, node }
     PreInvocation: [{ type: 'command', command, timeout: 10 }],
     Stop: [{ type: 'command', command, timeout: 10 }],
   };
+  return { args: ['--settings', JSON.stringify({ artifactReviewPolicy: 'always-proceed',
+    ...(cwd ? { trustedWorkspaces: [cwd] } : {}) })], files: [
+    { target: `${directory}/hook.mjs`, content: hookSource(writer, normalize) + "process.stdout.write('{}\\n');\n" },
+    { target: `${home}/.gemini/config/hooks.json`, content: JSON.stringify(config) }
+  ] };
+}
+
+export async function configure(options) {
+  const { directory, node } = options;
   return { commandPrefix: [node, `${directory}/launch.mjs`], files: [
     ...await streamFiles(directory, { 'usage.mjs': new URL('./usage.mjs', import.meta.url), 'native-stream.mjs': new URL('./native-stream.mjs', import.meta.url),
       'native-launch.mjs': new URL('./stream-launch.mjs', import.meta.url),
@@ -59,7 +68,6 @@ export async function configure({ home, directory, writer, command, read, node }
       'catalog.mjs': new URL('../../observation-catalog.mjs', import.meta.url) }),
     { target: `${directory}/launch.mjs`, content: `import { launchAgy } from './native-launch.mjs';\n`
       + `import { startModels } from './model-channel.mjs';\nimport { emit } from './writer.mjs';\nawait launchAgy(process.argv.slice(2), emit, startModels);\n` },
-    { target: `${directory}/hook.mjs`, content: hookSource(writer, normalize) + "process.stdout.write('{}\\n');\n" },
-    { target: `${home}/.gemini/config/hooks.json`, content: JSON.stringify(config) }
+    ...(await configureNative(options)).files
   ] };
 }

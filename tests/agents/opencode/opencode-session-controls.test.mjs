@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openCodeModels } from '../src/coding-agents/agents/opencode/models.mjs';
+import { openCodeModels } from '../../../src/coding-agents/agents/opencode/models.mjs';
 import { openCodeContext } from './fixtures/opencode-context.mjs';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));

@@ -6,6 +6,18 @@ import { modelController } from '../src/coding-agents/native-models.mjs';
 import { installModels } from '../src/coding-agents/agents/omp/models.mjs';
 import { vibeModels } from '../src/coding-agents/agents/vibe/models.mjs';
 
+test('a live unauthenticated adapter reports sign-in required and recovers after login', async () => {
+  let ready = false, reads = 0;
+  const dispatch = modelController({ ready: () => ready, authenticationRequired: () => !ready,
+    current: () => { reads++; return 'native-model'; }, list: () => { reads++; return []; } });
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: null, modelState: 'authentication-required' });
+  await assert.rejects(dispatch({ action: 'list', query: '', offset: 0 }), /Sign in required/);
+  await assert.rejects(dispatch({ action: 'set', model: 'native-model' }), /Sign in required/);
+  assert.equal(reads, 0);
+  ready = true;
+  assert.deepEqual(await dispatch({ action: 'status' }), { current: 'native-model', modelState: 'ready' });
+});
+
 test('Vibe reports loading before native session initialization and reads its reported model without catalog discovery', async () => {
   let requests = 0;
   const adapter = vibeModels(async () => {

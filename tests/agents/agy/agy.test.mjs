@@ -6,12 +6,12 @@ import { join } from 'node:path';
 
 import {
   agyFailure, agyMcpConfig, agyPromptRecord, buildAgyArguments, createAgyStreamParser, listAgyModels, parseAgyModels, runAgy
-} from '../src/coding-agents/agents/agy/runner.mjs';
-import { interactiveArguments, listInteractiveSessions } from '../src/coding-agents/agents/agy/sessions.mjs';
-import { detectCodingAgentLogin } from '../src/coding-agents/logins.mjs';
-import { getAgent } from '../src/coding-agents/registry.mjs';
-import { agentFreeEnvironment, liveSandboxSkip } from './helpers.mjs';
-import { registerInteractive } from '../src/coding-agents/observation-catalog.mjs';
+} from '../../../src/coding-agents/agents/agy/runner.mjs';
+import { interactiveArguments, listInteractiveSessions } from '../../../src/coding-agents/agents/agy/sessions.mjs';
+import { detectCodingAgentLogin } from '../../../src/coding-agents/logins.mjs';
+import { getAgent } from '../../../src/coding-agents/registry.mjs';
+import { agentFreeEnvironment, liveSandboxSkip } from '../../helpers.mjs';
+import { registerInteractive } from '../../../src/coding-agents/observation-catalog.mjs';
 
 const liveSkip = await liveSandboxSkip();
 const ID = '78abfde9-6e99-4a50-b97e-996fa1b6a3bd';

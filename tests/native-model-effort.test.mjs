@@ -1,4 +1,4 @@
-import { openCodeContext } from './fixtures/opencode-context.mjs';
+import { openCodeContext } from './agents/opencode/fixtures/opencode-context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modelController, validModelRequest } from '../src/coding-agents/native-models.mjs';

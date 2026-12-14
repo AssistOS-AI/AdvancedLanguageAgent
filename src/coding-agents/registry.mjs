@@ -5,9 +5,10 @@ import omp from './agents/omp/index.mjs';
 import claude from './agents/claude/index.mjs';
 import vibe from './agents/vibe/index.mjs';
 import agy from './agents/agy/index.mjs';
+import kiro from './agents/kiro/index.mjs';
 
 // The single list of coding agents. Its order is the fixed report and `auto` fallback order.
-export const AGENTS = Object.freeze([codex, opencode, pi, omp, claude, vibe, agy]);
+export const AGENTS = Object.freeze([codex, opencode, pi, omp, claude, vibe, agy, kiro]);
 export const AGENT_NAMES = Object.freeze(AGENTS.map((agent) => agent.name));
 
 const byName = new Map(AGENTS.map((agent) => [agent.name, agent]));

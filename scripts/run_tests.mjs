@@ -10,8 +10,14 @@ import { agentVariableNames } from '../tests/helpers.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testsDirectory = path.join(projectRoot, 'tests');
-const files = readdirSync(testsDirectory)
-  .filter((name) => name.endsWith('.test.mjs'))
+function collectTests(directory, prefix = '') {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const relative = path.join(prefix, entry.name);
+    if (entry.isDirectory()) return collectTests(path.join(directory, entry.name), relative);
+    return entry.isFile() && entry.name.endsWith('.test.mjs') ? [relative] : [];
+  });
+}
+const files = collectTests(testsDirectory)
   .sort((left, right) => {
     if (left === 'sandbox.test.mjs') return -1;
     if (right === 'sandbox.test.mjs') return 1;

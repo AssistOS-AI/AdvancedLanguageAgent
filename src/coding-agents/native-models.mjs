@@ -51,8 +51,10 @@ export function modelController(adapter) {
     if (!validModelRequest(input)) throw new Error('Invalid model request.');
     if (input.action === 'usage') return usage();
     if (await adapter.ready?.() === false) {
-      if (input.action === 'status') return { current: null, modelState: 'loading' };
-      throw new Error('The native session is still initializing. Try again shortly.');
+      const needsLogin = await adapter.authenticationRequired?.() === true;
+      if (input.action === 'status') return { current: null, modelState: needsLogin ? 'authentication-required' : 'loading' };
+      throw new Error(needsLogin ? 'Sign in required. Open the sign-in terminal to continue.'
+        : 'The native session is still initializing. Try again shortly.');
     }
     if (input.action === 'status') {
       try {
@@ -83,6 +85,8 @@ export function modelController(adapter) {
     try {
       if (await adapter.busy?.()) throw new Error('Wait for the current turn to finish before changing model.');
       const result = await adapter.set(input.model, input.effort);
+      // Native catalogs can advertise effort choices only for the selected model.
+      cache = null; expires = 0;
       return { model: input.model, ...(result?.pending ? { pending: true } : {}),
         ...(Object.hasOwn(input, 'effort') ? { effort: result?.effort ?? input.effort } : {}), ...await effortState(),
         ...(adapter.persistence === 'agent-default' ? { persistence: 'agent-default' } : {}) };

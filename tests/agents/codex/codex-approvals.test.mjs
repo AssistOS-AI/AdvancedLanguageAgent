@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createPermissionRequestManager } from '../src/permission-requests.mjs';
+import { createPermissionRequestManager } from '../../../src/permission-requests.mjs';
 import { attachCodexApprovals, codexApprovalChoices, verifyCodexPolicy, codexThreadPolicy }
-  from '../src/coding-agents/agents/codex/approvals.mjs';
-import { buildCodexArguments } from '../src/coding-agents/agents/codex/runner.mjs';
+  from '../../../src/coding-agents/agents/codex/approvals.mjs';
+import { buildCodexArguments } from '../../../src/coding-agents/agents/codex/runner.mjs';
 
 function fixture() {
   const events = [];

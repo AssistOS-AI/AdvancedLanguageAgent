@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listOpenCodeV2Models, waitForOpenCodePlugins } from '../src/coding-agents/agents/opencode/runner.mjs';
+import { listOpenCodeV2Models, waitForOpenCodePlugins } from '../../../src/coding-agents/agents/opencode/runner.mjs';
 
 const MODEL = { providerID: 'soul-gateway', id: 'free', name: 'Free', variants: [{ id: 'high' }] };
 

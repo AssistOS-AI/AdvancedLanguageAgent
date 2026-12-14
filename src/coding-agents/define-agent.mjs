@@ -28,6 +28,8 @@ export function defineAgent(descriptor) {
   if (!isText(label)) fail(name, 'label');
   if (!isText(description)) fail(name, 'description');
   if (!isText(binary?.env)) fail(name, 'binary.env');
+  if (binary.command !== undefined && (typeof binary.command !== 'string'
+      || !/^[a-zA-Z0-9_-]+$/u.test(binary.command))) fail(name, 'binary.command');
   if (!isFunction(binary?.installPaths)) fail(name, 'binary.installPaths');
   if (typeof capabilities?.approvals !== 'boolean') fail(name, 'capabilities.approvals');
   if (typeof capabilities?.privateProc !== 'boolean') fail(name, 'capabilities.privateProc');

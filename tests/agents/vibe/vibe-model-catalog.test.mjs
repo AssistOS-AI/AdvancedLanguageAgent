@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
-import { VIBE_MODELS_SCRIPT, parseVibeModels } from '../src/coding-agents/agents/vibe/runner.mjs';
+import { VIBE_MODELS_SCRIPT, parseVibeModels } from '../../../src/coding-agents/agents/vibe/runner.mjs';
 
 // Execute the actual discovery script against offline Python modules, without an installed agent or credentials.
 const fixture = `

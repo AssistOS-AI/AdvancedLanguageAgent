@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runOpenCode } from '../src/coding-agents/agents/opencode/runner.mjs';
-import { openCodeEnvironment } from '../src/coding-agents/agents/opencode/server.mjs';
-import { createPermissionRequestManager } from '../src/permission-requests.mjs';
-import { agentFreeEnvironment, liveSandboxSkip } from './helpers.mjs';
+import { runOpenCode } from '../../../src/coding-agents/agents/opencode/runner.mjs';
+import { openCodeEnvironment } from '../../../src/coding-agents/agents/opencode/server.mjs';
+import { createPermissionRequestManager } from '../../../src/permission-requests.mjs';
+import { agentFreeEnvironment, liveSandboxSkip } from '../../helpers.mjs';
 
 const liveSkip = await liveSandboxSkip();
 const nativeTest = (name, callback) => test(name, { skip: liveSkip }, callback);

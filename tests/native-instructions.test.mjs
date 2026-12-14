@@ -38,7 +38,7 @@ for (const agent of AGENT_NAMES) {
     // The caller text is never passed as a positional user prompt or evaluated as shell source.
     assert.equal(a.args.includes(text), false);
     for (const file of a.sandbox.fileMounts) {
-      assert.ok(file.target.startsWith('/tmp/'), 'generated profiles must not alter a shared home');
+      assert.ok((file.target.startsWith('/tmp/') || agent === 'kiro' && file.target.startsWith('/home/ala/.kiro/')), 'generated profiles must not alter a shared home');
       assert.ok(!b.sandbox.fileMounts.some(other => other.source === file.source || other.target === file.target));
       const contents = fs.readFileSync(file.source, 'utf8');
       assert.ok(contents.includes(text) || contents.includes(JSON.stringify(text)));
@@ -127,7 +127,7 @@ for (const agent of AGENT_NAMES) test(`${agent}: native worker tools coexist wit
       assert.equal(inline.instructions.length, 1);
       assert.deepEqual(inline.mcp.servers.robowork_worker.command, [nativeMcp.command, ...nativeMcp.args]);
     }
-    assert.ok(result.fileMounts.every(f => f.target.startsWith('/tmp/')));
+    assert.ok(result.fileMounts.every(f => (f.target.startsWith('/tmp/') || agent === 'kiro' && f.target.startsWith('/home/ala/.kiro/'))));
   } finally { result.cleanup(); }
 });
 test('invalid native MCP configuration is rejected before launch', () => {

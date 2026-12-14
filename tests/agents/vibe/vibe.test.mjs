@@ -6,12 +6,12 @@ import { join } from 'node:path';
 
 import {
   buildVibeArguments, createVibeStreamParser, listVibeModels, parseVibeModels, runVibe, vibeEnvironment, vibeFailure
-} from '../src/coding-agents/agents/vibe/runner.mjs';
-import { interactiveArguments, listInteractiveSessions } from '../src/coding-agents/agents/vibe/sessions.mjs';
-import { detectCodingAgentLogin } from '../src/coding-agents/logins.mjs';
-import { collectAgentRuntimeMounts } from '../src/coding-agents/sandbox.mjs';
-import { getAgent } from '../src/coding-agents/registry.mjs';
-import { agentFreeEnvironment, liveSandboxSkip } from './helpers.mjs';
+} from '../../../src/coding-agents/agents/vibe/runner.mjs';
+import { interactiveArguments, listInteractiveSessions } from '../../../src/coding-agents/agents/vibe/sessions.mjs';
+import { detectCodingAgentLogin } from '../../../src/coding-agents/logins.mjs';
+import { collectAgentRuntimeMounts } from '../../../src/coding-agents/sandbox.mjs';
+import { getAgent } from '../../../src/coding-agents/registry.mjs';
+import { agentFreeEnvironment, liveSandboxSkip } from '../../helpers.mjs';
 
 const liveSkip = await liveSandboxSkip();
 

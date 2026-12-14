@@ -31,7 +31,7 @@ async function resolveCandidate(candidate, env) {
 export async function discoverCodingAgents({ env = process.env } = {}) {
   const records = [];
   for (const { name, binary: location } of AGENTS) {
-    const candidates = [env[location.env], ...location.installPaths(env.HOME || homedir()), name].filter(Boolean);
+    const candidates = [env[location.env], ...location.installPaths(env.HOME || homedir()), location.command || name].filter(Boolean);
     let binary = null;
     for (const candidate of candidates) {
       binary = await resolveCandidate(candidate, env);

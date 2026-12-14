@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { startOpenCodeServer } from '../src/coding-agents/agents/opencode/server.mjs';
-import { executeOpenCodeV2Turn } from '../src/coding-agents/agents/opencode/v2-turn.mjs';
+import { startOpenCodeServer } from '../../../src/coding-agents/agents/opencode/server.mjs';
+import { executeOpenCodeV2Turn } from '../../../src/coding-agents/agents/opencode/v2-turn.mjs';
 
 // Opt-in native contract test. The only selected model is this process's loopback mock; no subscription is used.
 test('released V2 executes and resumes through the adapter with a local fake provider', {

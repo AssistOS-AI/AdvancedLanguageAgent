@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codexModels } from '../src/coding-agents/agents/codex/models.mjs';
-import { modelController } from '../src/coding-agents/native-models.mjs';
+import { codexModels } from '../../../src/coding-agents/agents/codex/models.mjs';
+import { modelController } from '../../../src/coding-agents/native-models.mjs';
 
 const list = { action: 'list', query: '', offset: 0 };
 const catalog = { data: [

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { codingAgentLoginFiles, detectCodingAgentLogin } from '../src/coding-agents/logins.mjs';
+import { codingAgentLoginFiles, detectCodingAgentLogin } from '../../../src/coding-agents/logins.mjs';
 
 const bundle = (tokens) => ({ version: 1, entries: { 'cli-oidc:v1:tokens': JSON.stringify(tokens) } });
 

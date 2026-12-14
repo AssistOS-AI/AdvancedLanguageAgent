@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executeOpenCodeV2Turn } from '../src/coding-agents/agents/opencode/v2-turn.mjs';
-import { openCodeV2Environment, openCodeV2Model } from '../src/coding-agents/agents/opencode/v2-contract.mjs';
-import { createPermissionRequestManager } from '../src/permission-requests.mjs';
-import { requireOpenCodeVersion } from '../src/coding-agents/agents/opencode/server.mjs';
-import { requireOpenCodeV2Api } from '../src/coding-agents/agents/opencode/v2-contract.mjs';
+import { executeOpenCodeV2Turn } from '../../../src/coding-agents/agents/opencode/v2-turn.mjs';
+import { openCodeV2Environment, openCodeV2Model } from '../../../src/coding-agents/agents/opencode/v2-contract.mjs';
+import { createPermissionRequestManager } from '../../../src/permission-requests.mjs';
+import { requireOpenCodeVersion } from '../../../src/coding-agents/agents/opencode/server.mjs';
+import { requireOpenCodeV2Api } from '../../../src/coding-agents/agents/opencode/v2-contract.mjs';
 
 test('newer OpenCode majors are admitted by version and still require a compatible API', () => {
   for (const version of ['2.4.1', '3.0.0', '10.1.2']) {

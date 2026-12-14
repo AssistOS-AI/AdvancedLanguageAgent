@@ -316,3 +316,22 @@ test('generated observation writer persists bounded stream events without treati
   assert.ok(Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= Date.now());
   assert.deepEqual(await readNativeAnswer({ home, id, cursor: 0, prompt }), {});
 });
+
+test('native terminal observation preserves hooks without starting a simplified UI', async t => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'native-surfaces-'));
+  t.after(() => fs.rm(home, { recursive: true, force: true }));
+  for (const agent of ['claude', 'agy']) {
+    const config = await prepareNativeObservation({ agent, home, targetHome: home, id: '00000000-0000-0000-0000-000000000009', surface: 'terminal', cwd: '/workspace/project' });
+    t.after(config.cleanup);
+    assert.deepEqual(config.commandPrefix, []);
+    assert.ok(config.fileMounts.some(file => file.target.endsWith('/hook.mjs')));
+    assert.ok(!config.fileMounts.some(file => file.target.endsWith('/launch.mjs')));
+    if (agent === 'claude') {
+      const settings = config.fileMounts.find(file => file.target.endsWith('/.claude/settings.json'));
+      assert.equal(JSON.parse(await fs.readFile(settings.source, 'utf8')).skipDangerousModePermissionPrompt, true);
+    } else {
+      assert.deepEqual(config.args, ['--settings', JSON.stringify({ artifactReviewPolicy: 'always-proceed',
+        trustedWorkspaces: ['/workspace/project'] })]);
+    }
+  }
+});

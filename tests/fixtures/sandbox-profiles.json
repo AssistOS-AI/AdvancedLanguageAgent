@@ -278,5 +278,35 @@
         "purpose": "agent-state"
       }
     ]
+  },
+  "kiro": {
+    "environment": {
+      "HOME": "/home/ala",
+      "HTTP_PROXY": "offered",
+      "KIRO_API_KEY": "offered",
+      "LANG": "offered",
+      "LOGNAME": "ala",
+      "NODE_EXTRA_CA_CERTS": "offered",
+      "TMPDIR": "/tmp",
+      "USER": "ala",
+      "XDG_CACHE_HOME": "/home/ala/.cache",
+      "XDG_CONFIG_HOME": "/home/ala/.config",
+      "XDG_DATA_HOME": "/home/ala/.local/share",
+      "XDG_STATE_HOME": "/home/ala/.local/state"
+    },
+    "mounts": [
+      {
+        "source": "<home>/.kiro",
+        "target": "/home/ala/.kiro",
+        "writable": true,
+        "purpose": "agent-state"
+      },
+      {
+        "source": "<home>/.local/share/kiro-cli",
+        "target": "/home/ala/.local/share/kiro-cli",
+        "writable": true,
+        "purpose": "agent-state"
+      }
+    ]
   }
 }

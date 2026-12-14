@@ -5,7 +5,7 @@ import { defineAgent } from '../src/coding-agents/define-agent.mjs';
 import { AGENT_NAMES, AGENTS, enumerate, getAgent } from '../src/coding-agents/registry.mjs';
 
 test('registry keeps the fixed agent order and resolves names', () => {
-  assert.deepEqual(AGENT_NAMES, ['codex', 'opencode', 'pi', 'omp', 'claude', 'vibe', 'agy']);
+  assert.deepEqual(AGENT_NAMES, ['codex', 'opencode', 'pi', 'omp', 'claude', 'vibe', 'agy', 'kiro']);
   assert.equal(getAgent('pi').label, 'Pi');
   assert.equal(getAgent('unknown'), null);
 });
@@ -36,4 +36,12 @@ for (const agent of AGENTS) {
 test('defineAgent rejects an incomplete descriptor', () => {
   assert.throws(() => defineAgent({ name: 'partial', label: 'Partial' }), /partial is missing description/);
   assert.throws(() => defineAgent({ name: 'Bad Name' }), /missing a lowercase name/);
+});
+
+
+test('descriptor PATH command accepts only an executable name', () => {
+  const descriptor = getAgent('kiro');
+  for (const command of [42, '../kiro-cli', 'kiro cli', '']) {
+    assert.throws(() => defineAgent({ ...descriptor, binary: { ...descriptor.binary, command } }), /binary.command/);
+  }
 });

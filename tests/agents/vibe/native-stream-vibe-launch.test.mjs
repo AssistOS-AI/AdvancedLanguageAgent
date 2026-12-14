@@ -6,13 +6,13 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { requestNativeModels } from '../src/coding-agents/native-models.mjs';
-import { prepareNativeObservation, readNativeObservations } from '../src/coding-agents/native-observation.mjs';
+import { requestNativeModels } from '../../../src/coding-agents/native-models.mjs';
+import { prepareNativeObservation, readNativeObservations } from '../../../src/coding-agents/native-observation.mjs';
 
 for (const deferred of [false, true]) test(`generated Vibe launcher ${deferred ? 'waits for initialization and' : ''} preserves native stdio and live assistant patches`, async t => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ala-vibe-proxy-test-')), id = randomUUID();
   const bin = path.join(home, 'bin'); await fs.mkdir(bin);
-  const source = await fs.readFile(new URL('./fixtures/native-stream-cli.mjs', import.meta.url), 'utf8');
+  const source = await fs.readFile(new URL('../../fixtures/native-stream-cli.mjs', import.meta.url), 'utf8');
   for (const name of ['vibe', 'python', 'vibe-app-server']) {
     await fs.writeFile(path.join(bin, name), `#!${process.execPath}\n${source}`, { mode: 0o700 });
   }

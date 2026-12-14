@@ -79,7 +79,8 @@ export async function nativeChatCapabilities(agent) {
     name, nativeCommand, transport: name === 'model' ? 'webchat' : 'terminal',
     ...(name === 'model' ? { persistence: adapter.modelPersistence || 'conversation' } : {})
   })), { name: 'status', nativeCommand: null, transport: 'webchat' }], responseMode: adapter.streaming === true ? 'streaming' : 'completed-turn', history: 'native-session',
-  terminalMode: adapter.terminalMode || 'native', sessionControl: adapter.sessionControl || 'terminal' };
+  terminalMode: adapter.terminalMode || 'native', simultaneousViews: adapter.terminalMode !== 'simplified',
+  sessionControl: adapter.sessionControl || 'terminal' };
 }
 
 // Serialized into a private, read-only module mounted in this launch alone.
@@ -106,7 +107,9 @@ function writeObservation(file, event) {
   } finally { fsSync.closeSync(fd); }
 }
 
-export async function prepareNativeObservation({ agent, home, targetHome, id, node = process.execPath, env = {} }) {
+export async function prepareNativeObservation({ agent, home, targetHome, id, node = process.execPath, env = {}, surface = 'webchat', cwd = null }) {
+  if (!['terminal', 'webchat'].includes(surface)) throw new TypeError('Invalid coding session surface.');
+  if (cwd !== null && !path.isAbsolute(cwd)) throw new TypeError('Invalid native working directory.');
   const output = observationPath(targetHome, id);
   const adapter = await getAgent(agent)?.observation?.();
   if (!adapter) throw new Error(`Native observation is unavailable: ${agent}`);
@@ -129,7 +132,9 @@ export async function prepareNativeObservation({ agent, home, targetHome, id, no
     const content = `import fsSync from 'node:fs';\nimport path from 'node:path';\n`
       + `const writeObservation = ${writeObservation.toString()};\n`
       + `export const emit = event => writeObservation(${JSON.stringify(output)}, event);\n`;
-    const config = await adapter.configure({ home: targetHome, directory: target, writer, read, env, node,
+    const configure = surface === 'terminal' && adapter.terminalMode === 'simplified' ? adapter.configureNative : adapter.configure;
+    if (!configure) throw new Error('Native terminal observation is unavailable.');
+    const config = await configure({ home: targetHome, directory: target, writer, read, env, node, cwd,
       command: `${quote(node)} ${quote(`${target}/hook.mjs`)}` });
     const files = [{ target: writer, content },
       { target: `${target}/native-usage.mjs`, content: await fs.readFile(new URL('./native-usage.mjs', import.meta.url), 'utf8') },

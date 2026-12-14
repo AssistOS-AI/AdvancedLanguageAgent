@@ -8,12 +8,13 @@ import { createVibeObserver } from '../src/coding-agents/agents/vibe/stream.mjs'
 import { createAgyObserver } from '../src/coding-agents/agents/agy/native-stream.mjs';
 import { install } from '../src/coding-agents/agents/opencode/observation.mjs';
 
-test('all seven ALA adapters declare streaming and own command/terminal capabilities', async () => {
+test('all ALA adapters declare streaming and own command/terminal capabilities', async () => {
   for (const agent of AGENT_NAMES) {
     const result = await nativeChatCapabilities(agent);
     assert.equal(result.responseMode, 'streaming', agent);
     assert.deepEqual(result.commands.map(command => command.name), ['model', 'login', 'status']);
-    assert.equal(result.terminalMode, ['claude', 'agy'].includes(agent) ? 'simplified' : 'native');
+    assert.equal(result.terminalMode, ['claude', 'agy', 'kiro'].includes(agent) ? 'simplified' : 'native');
+    assert.equal(result.simultaneousViews, !['claude', 'agy', 'kiro'].includes(agent), agent);
   }
   await assert.rejects(nativeChatCapabilities('unknown'));
 });

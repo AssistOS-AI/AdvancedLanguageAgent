@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codexNativeArguments } from '../src/coding-agents/agents/codex/stream-launch.mjs';
+import { codexNativeArguments } from '../../../src/coding-agents/agents/codex/stream-launch.mjs';
 
 test('remote resume puts launch permissions on the owned server and preserves instructions and conversation ID', () => {
   assert.deepEqual(codexNativeArguments(['--sandbox', 'danger-full-access', '--ask-for-approval', 'never',

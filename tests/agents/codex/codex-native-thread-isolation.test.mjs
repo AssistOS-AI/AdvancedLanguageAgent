@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCodexObserver } from '../src/coding-agents/agents/codex/native-stream.mjs';
-import { codexModels } from '../src/coding-agents/agents/codex/models.mjs';
+import { createCodexObserver } from '../../../src/coding-agents/agents/codex/native-stream.mjs';
+import { codexModels } from '../../../src/coding-agents/agents/codex/models.mjs';
 
 function fixture() {
   const events = [], observe = createCodexObserver(event => events.push(event));
